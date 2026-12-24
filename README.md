@@ -12,7 +12,7 @@
 
 哪怕你不打算自己训练模型，也可以直接：
 * 下载 Release 里的伴生 Mod 与 `.pt` 权重，在游戏里看看 AI 会怎么打 Downfall 角色；
-* 观察 AI 在完全没有人类规则干预下自己摸索出的选牌偏好、路线纪律与卡组厚度（例如早期 42M 样本的隐士 AI 在 A5 就已经偏爱“强数值防反 + 诅咒之枪/擦枪走火”体系、平均每局打近 6 个精英、31 张中厚卡组）。
+* 观察 AI 在完全没有人类规则干预下自己摸索出的选牌偏好、路线纪律与卡组厚度（例如 121M 样本的隐士 AI 在 A5 已达 85% 贪心胜率，学会了围绕 `溶解 / 适应 / 决心 / 怒怨 / 快拔` 等运转与成长牌构筑 33 张中厚卡组）。
 
 ## 模型能力一览（多角色矩阵）
 
@@ -20,7 +20,7 @@
 
 | 角色 | 角色 ID | 模型规模 | 训练样本量 | 评估基准胜率 | 当前状态 | 权重下载 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **隐士（Hermit）** | `HERMIT-HERMIT` | 4M EMA | 42M（持续训练中） | A5 贪心 **72.5%**（29/40，均层 46.4） | 预览可用 | [Releases](https://github.com/liangerrong/SpireAdvisorDownfall/releases) |
+| **隐士（Hermit）** | `HERMIT-HERMIT` | 4M EMA | 121M（`v3691`，持续训练中） | A5 贪心 **85.0%**（34/40，均层 48.1）<br>A10 贪心 **7.5%**（3/40，均层 39.5） | 可用 | [Releases](https://github.com/liangerrong/SpireAdvisorDownfall/releases) |
 | **觉醒者（Awakened）** | `AWAKENED-AWAKENED` | — | — | — | 待认领 / 欢迎 PR | — |
 | **六火亡魂（Hexaghost）** | `HEXAGHOST-HEXAGHOST` | — | — | — | 待认领 / 欢迎 PR | — |
 | **守护者（Guardian）** | `GUARDIAN-GUARDIAN` | — | — | — | 待认领 / 欢迎 PR | — |

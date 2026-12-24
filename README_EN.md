@@ -12,7 +12,7 @@ Built on the [SpireNet](https://github.com/YuuLuo/spirenet) architecture (**bidi
 
 Even if you are just curious and do not plan to train models yourself, you can:
 * Drop the companion mod and `.pt` checkpoints into your game to watch how an RL agent plays Downfall characters;
-* Explore emergent AI playstyle habits learned purely from win/loss self-play (e.g., an early 42M-sample Hermit checkpoint already reaches 72.5% greedy win rate on A5, favoring sturdy block/debuffs + Cursed Weapon/Misfire, ~6 elites per run, and ~31-card decks).
+* Explore emergent AI playstyle habits learned purely from win/loss self-play (e.g., the 121M-sample Hermit checkpoint reaches 85.0% greedy win rate on A5, leaning heavily into scaling/engine cards like Dissolve, Adapt, Determination, Grudge, and Quickdraw).
 
 ## Model Capability Matrix
 
@@ -20,7 +20,7 @@ Even if you are just curious and do not plan to train models yourself, you can:
 
 | Character | Character ID | Model Size | Training Samples | Eval Benchmark | Status | Weights |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Hermit** | `HERMIT-HERMIT` | 4M EMA | 42M (training ongoing) | A5 greedy **72.5%** (29/40, avg floor 46.4) | Preview Ready | [Releases](https://github.com/liangerrong/SpireAdvisorDownfall/releases) |
+| **Hermit** | `HERMIT-HERMIT` | 4M EMA | 121M (`v3691`, training ongoing) | A5 greedy **85.0%** (34/40, avg floor 48.1)<br>A10 greedy **7.5%** (3/40, avg floor 39.5) | Usable | [Releases](https://github.com/liangerrong/SpireAdvisorDownfall/releases) |
 | **Awakened** | `AWAKENED-AWAKENED` | — | — | — | Open for PR | — |
 | **Hexaghost** | `HEXAGHOST-HEXAGHOST` | — | — | — | Open for PR | — |
 | **Guardian** | `GUARDIAN-GUARDIAN` | — | — | — | Open for PR | — |
