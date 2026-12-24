@@ -8,7 +8,7 @@
 
 | 角色 | 角色 ID | 模型规模 | 状态 | 权重下载 |
 | :--- | :--- | :--- | :--- | :--- |
-| **隐士（Hermit）** | `HERMIT-HERMIT` | 4M EMA | 训练与验证中 | *(发布后在 GitHub Releases 提供)* |
+| **隐士（Hermit）** | `HERMIT-HERMIT` | 4M EMA | 训练与验证中 | [GitHub Releases](https://github.com/liangerrong/SpireAdvisorDownfall/releases) |
 | 觉醒者（Awakened） | `AWAKENED-AWAKENED` | — | 欢迎 PR | — |
 | 其他 Downfall 角色 | — | — | 欢迎 PR | — |
 

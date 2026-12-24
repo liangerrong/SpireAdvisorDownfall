@@ -1,7 +1,7 @@
 {
   "id": "SpireAdvisorDownfall",
   "name": "SpireAdvisor — Downfall Companion",
-  "author": "Community",
+  "author": "liangerrong",
   "description": "Adds Downfall character model support (append-only vocabulary + automatic model switching) to SpireAdvisor via runtime Harmony & Python hooks without modifying SpireAdvisor.",
   "version": "1.0.0",
   "has_pck": false,
