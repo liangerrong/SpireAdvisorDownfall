@@ -54,6 +54,10 @@ SpireAdvisorDownfall/
 .\scripts\build_release.ps1 -Sts2GameDir "C:\Program Files (x86)\Steam\steamapps\common\Slay the Spire 2"
 ```
 
+## 许可协议
+
+本项目采用 **[MIT + NO CLAUDE License (MITNC-1.0)](./LICENSE)**（`LicenseRef-MITNC-1.0`）。
+
 ## 致谢与合规声明
 
 * 本项目基于 [YuuLuo/spirenet](https://github.com/YuuLuo/spirenet) 与 [YuuLuo/spire-advisor](https://github.com/YuuLuo/spire-advisor) 进行适配，适配目标 Mod 为 [lamali292/Downfall](https://github.com/lamali292/Downfall)。
