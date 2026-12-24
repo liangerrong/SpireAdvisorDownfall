@@ -1,0 +1,14 @@
+# Colab Linux x64 low-memory host config for Downfall Hermit (STS2 v0.115.0 + BaseLib + Downfall + Hermit)
+command = ["/root/.dotnet10/dotnet", "{repo}/host/out/bin/SpireHost/release/SpireHost.dll", "--serve", "--vocab-dir", "{repo}/host/vocab_hermit"]
+vocab = "{repo}/host/vocab_hermit/vocab.json"
+catalog = "{repo}/host/vocab_hermit/catalog.json"
+
+[env]
+SPIREHOST_GAME_DIR = "{repo}/host/game"
+DOTNET_ROLL_FORWARD = "Major"
+DOTNET_ROOT = "/root/.dotnet10"
+LC_ALL = "C.UTF-8"
+DOTNET_TC_QuickJit = "0"
+DOTNET_GCConserveMemory = "9"
+DOTNET_EnableDiagnostics = "0"
+DOTNET_PROCESSOR_COUNT = "2"

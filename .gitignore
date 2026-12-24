@@ -1,0 +1,32 @@
+# Build outputs
+bin/
+obj/
+*.user
+*.suo
+*.pdb
+.vs/
+.vscode/
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+
+# Copyrighted game & mod binaries / localization text (extract locally from Steam)
+*.dll
+*.pck
+*.exe
+fair-localization-eng.json
+
+# Trained model weights & checkpoints (distribute via GitHub Releases / Hugging Face)
+*.pt
+*.pth
+*.onnx
+*.tar.gz
+*.zip
+
+# Local training runs & logs
+runs/
+logs/
+*.log
+*.jsonl
