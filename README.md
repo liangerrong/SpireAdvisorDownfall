@@ -6,7 +6,7 @@
 
 > **设计原则**：完全不修改原版 `mods/SpireAdvisor/` 本体。通过独立伴生 Mod `SpireAdvisorDownfall` 在运行时自动挂钩，实现原版 6 角色与 Downfall 角色的无缝热切换，且不受 `SpireAdvisor` 上游版本更新影响。
 
-## 这个项目在做什么？（给好奇的玩家）
+## 这个项目在做什么？
 
 本项目基于 [SpireNet](https://github.com/YuuLuo/spirenet) 架构（**双向注意力 Transformer + PPO 强化学习**），通过从原版 4M 底座做**无损词表扩展迁移**，让 AI 在无头环境中进行数千万步自我博弈，学会打 Downfall 的全新角色，并直接接入游戏内 [SpireAdvisor](https://github.com/YuuLuo/spire-advisor) 显示实时胜率与出牌建议。
 
