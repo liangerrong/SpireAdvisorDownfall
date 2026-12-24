@@ -1,21 +1,38 @@
 # SpireAdvisorDownfall
 
-为《杀戮尖塔 2》（Slay the Spire 2）的 **Downfall** Mod 角色提供 **SpireNet RL 训练管线** 与 **SpireAdvisor 零入侵伴生 Mod**。
+[中文](README.md) | [English](README_EN.md)
 
-> **设计原则**：完全不修改 `mods/SpireAdvisor/` 本体，通过独立伴生 Mod `SpireAdvisorDownfall` 在运行时自动挂钩，兼容原版 6 角色与 Downfall 角色无缝热切换，且不受 `SpireAdvisor` 上游更新影响。
+为《杀戮尖塔 2》（Slay the Spire 2）的 **Downfall** Mod 角色提供 **SpireNet 强化学习训练管线** 与 **SpireAdvisor 零入侵伴生 Mod**。
 
-## 当前支持角色
+> **设计原则**：完全不修改原版 `mods/SpireAdvisor/` 本体。通过独立伴生 Mod `SpireAdvisorDownfall` 在运行时自动挂钩，实现原版 6 角色与 Downfall 角色的无缝热切换，且不受 `SpireAdvisor` 上游版本更新影响。
 
-| 角色 | 角色 ID | 模型规模 | 状态 | 权重下载 |
-| :--- | :--- | :--- | :--- | :--- |
-| **隐士（Hermit）** | `HERMIT-HERMIT` | 4M EMA | 训练与验证中 | [GitHub Releases](https://github.com/liangerrong/SpireAdvisorDownfall/releases) |
-| 觉醒者（Awakened） | `AWAKENED-AWAKENED` | — | 欢迎 PR | — |
-| 其他 Downfall 角色 | — | — | 欢迎 PR | — |
+## 这个项目在做什么？（给好奇的玩家）
+
+本项目基于 [SpireNet](https://github.com/YuuLuo/spirenet) 架构（**双向注意力 Transformer + PPO 强化学习**），通过从原版 4M 底座做**无损词表扩展迁移**，让 AI 在无头环境中进行数千万步自我博弈，学会打 Downfall 的全新角色，并直接接入游戏内 [SpireAdvisor](https://github.com/YuuLuo/spire-advisor) 显示实时胜率与出牌建议。
+
+哪怕你不打算自己训练模型，也可以直接：
+* 下载 Release 里的伴生 Mod 与 `.pt` 权重，在游戏里看看 AI 会怎么打 Downfall 角色；
+* 观察 AI 在完全没有人类规则干预下自己摸索出的选牌偏好、路线纪律与卡组厚度（例如早期 42M 样本的隐士 AI 在 A5 就已经偏爱“强数值防反 + 诅咒之枪/擦枪走火”体系、平均每局打近 6 个精英、31 张中厚卡组）。
+
+## 模型能力一览（多角色矩阵）
+
+*(注：评估胜率为关闭随机探索后的贪心 EMA 实战结果，与游戏内 `SpireAdvisor` 实际表现一致。)*
+
+| 角色 | 角色 ID | 模型规模 | 训练样本量 | 评估基准胜率 | 当前状态 | 权重下载 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **隐士（Hermit）** | `HERMIT-HERMIT` | 4M EMA | 42M（持续训练中） | A5 贪心 **72.5%**（29/40，均层 46.4） | 预览可用 | [Releases](https://github.com/liangerrong/SpireAdvisorDownfall/releases) |
+| **觉醒者（Awakened）** | `AWAKENED-AWAKENED` | — | — | — | 待认领 / 欢迎 PR | — |
+| **六火亡魂（Hexaghost）** | `HEXAGHOST-HEXAGHOST` | — | — | — | 待认领 / 欢迎 PR | — |
+| **守护者（Guardian）** | `GUARDIAN-GUARDIAN` | — | — | — | 待认领 / 欢迎 PR | — |
+| **铜制机械人（Automaton）** | `AUTOMATON-AUTOMATON` | — | — | — | 待认领 / 欢迎 PR | — |
+| **第一勇士（Champ）** | `CHAMP-CHAMP` | — | — | — | 待认领 / 欢迎 PR | — |
+| **异蛇（Snecko）** | `SNECKO-SNECKO` | — | — | — | 待认领 / 欢迎 PR | — |
+| **史莱姆老大（Slime Boss）** | `SLIMEBOSS-SLIMEBOSS` | — | — | — | 待认领 / 欢迎 PR | — |
 
 ## 玩家安装指南
 
 1. 确保已安装原版 **[SpireAdvisor](https://github.com/YuuLuo/spire-advisor)**（v1.9.0+）与 **Downfall** Mod（STS2 v0.115.0+）。
-2. 从本仓库 **Releases** 下载 `SpireAdvisorDownfall.zip`，解压至：
+2. 从本仓库 **[Releases](https://github.com/liangerrong/SpireAdvisorDownfall/releases)** 下载 `SpireAdvisorDownfall-v*.zip`，解压后将 `SpireAdvisorDownfall` 文件夹放入：
    ```text
    <Slay the Spire 2 安装目录>\mods\SpireAdvisorDownfall\
    ```
@@ -23,7 +40,7 @@
    ```text
    %LOCALAPPDATA%\SpireAdvisor\models\
    ```
-4. 正常启动游戏，选择 Downfall 角色即可自动切换模型并显示实时胜率与出牌建议。
+4. 正常启动游戏，选择已支持的 Downfall 角色即可自动热切换模型并显示实时建议。
 
 > **注意**：请勿同时安装旧版测试用 `SpireAdvisorHermit` 与 `SpireAdvisorDownfall`。
 
@@ -34,7 +51,7 @@ SpireAdvisorDownfall/
 ├── mod/                      # SpireAdvisorDownfall 伴生 Mod（C# Harmony + 数据驱动 Python Hook）
 │   ├── SpireAdvisorDownfallMain.cs
 │   ├── py_hook/sitecustomize.py
-│   └── vocab/                # 追加式 Downfall 词表（不含游戏本体版权文本）
+│   └── vocab/                # 追加式 Downfall 词表（详见 mod/vocab/README.md）
 ├── scripts/
 │   └── build_release.ps1     # 一键编译并打包发布目录
 ├── training/                 # 面向贡献者的无头宿主补丁、词表迁移与 Colab 训练配置
@@ -43,7 +60,8 @@ SpireAdvisorDownfall/
 │   ├── scripts/migrate_mod_vocab.py
 │   ├── configs/
 │   └── notebooks/
-└── CONTRIBUTING.md           # 新增 Downfall 角色的词表规范与 PR 验收标准
+├── CONTRIBUTING.md           # 新增角色认领流程、词表规范与 PR 验收标准
+└── README_EN.md              # English README
 ```
 
 ## 从源码编译伴生 Mod
@@ -54,11 +72,16 @@ SpireAdvisorDownfall/
 .\scripts\build_release.ps1 -Sts2GameDir "C:\Program Files (x86)\Steam\steamapps\common\Slay the Spire 2"
 ```
 
+## 参与贡献
+
+欢迎认领未完成的 Downfall 角色、提交无头兼容补丁或分享更强权重！
+请先阅读 **[CONTRIBUTING.md](CONTRIBUTING.md)** 与 **[mod/vocab/README.md](mod/vocab/README.md)**，了解当前词表范围、如何避免多人新增角色 ID 冲突以及 PR 验收标准。
+
 ## 许可协议
 
 本项目采用 **[MIT + NO CLAUDE License (MITNC-1.0)](./LICENSE)**（`LicenseRef-MITNC-1.0`）。
 
 ## 致谢与合规声明
 
-* 本项目基于 [YuuLuo/spirenet](https://github.com/YuuLuo/spirenet) 与 [YuuLuo/spire-advisor](https://github.com/YuuLuo/spire-advisor) 进行适配，适配目标 Mod 为 [lamali292/Downfall](https://github.com/lamali292/Downfall)。
-* 本仓库**不包含**任何《杀戮尖塔 2》本体或第三方 Mod 的 `.dll`、`.pck` 及游戏版权本地化文本；所有游戏二进制需由开发者从自己合法拥有的 Steam 客户端本地准备。
+* 本项目基于 [YuuLuo/spirenet](https://github.com/YuuLuo/spirenet) 与 [YuuLuo/spire-advisor](https://github.com/YuuLuo/spire-advisor) 适配，目标 Mod 为 [lamali292/Downfall](https://github.com/lamali292/Downfall)。
+* 本仓库**不包含**任何《杀戮尖塔 2》本体或第三方 Mod 的 `.dll`、`.pck` 及游戏版权本地化文本；所有游戏二进制需由开发者从合法拥有的 Steam 客户端本地准备。

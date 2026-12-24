@@ -1,0 +1,87 @@
+# SpireAdvisorDownfall
+
+[中文](README.md) | [English](README_EN.md)
+
+**SpireNet RL training pipeline** and **non-invasive SpireAdvisor companion mod** for **Downfall** characters in *Slay the Spire 2*.
+
+> **Design Principle**: Never modifies `mods/SpireAdvisor/`. `SpireAdvisorDownfall` hooks into `SpireAdvisor` at runtime via Harmony + Python `sitecustomize`, enabling seamless hot-switching across all 6 vanilla characters and supported Downfall characters while staying resilient to upstream `SpireAdvisor` updates.
+
+## What Is This Project?
+
+Built on the [SpireNet](https://github.com/YuuLuo/spirenet) architecture (**bidirectional Transformer encoder + PPO reinforcement learning**), this project losslessly migrates official 4M vanilla checkpoints onto an append-only Downfall vocabulary, trains new characters via headless self-play, and connects the resulting weights directly to the in-game [SpireAdvisor](https://github.com/YuuLuo/spire-advisor) overlay.
+
+Even if you are just curious and do not plan to train models yourself, you can:
+* Drop the companion mod and `.pt` checkpoints into your game to watch how an RL agent plays Downfall characters;
+* Explore emergent AI playstyle habits learned purely from win/loss self-play (e.g., an early 42M-sample Hermit checkpoint already reaches 72.5% greedy win rate on A5, favoring sturdy block/debuffs + Cursed Weapon/Misfire, ~6 elites per run, and ~31-card decks).
+
+## Model Capability Matrix
+
+*(Evaluated win rates are greedy EMA results without training exploration noise, matching live `SpireAdvisor` behavior.)*
+
+| Character | Character ID | Model Size | Training Samples | Eval Benchmark | Status | Weights |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Hermit** | `HERMIT-HERMIT` | 4M EMA | 42M (training ongoing) | A5 greedy **72.5%** (29/40, avg floor 46.4) | Preview Ready | [Releases](https://github.com/liangerrong/SpireAdvisorDownfall/releases) |
+| **Awakened** | `AWAKENED-AWAKENED` | — | — | — | Open for PR | — |
+| **Hexaghost** | `HEXAGHOST-HEXAGHOST` | — | — | — | Open for PR | — |
+| **Guardian** | `GUARDIAN-GUARDIAN` | — | — | — | Open for PR | — |
+| **Automaton** | `AUTOMATON-AUTOMATON` | — | — | — | Open for PR | — |
+| **Champ** | `CHAMP-CHAMP` | — | — | — | Open for PR | — |
+| **Snecko** | `SNECKO-SNECKO` | — | — | — | Open for PR | — |
+| **Slime Boss** | `SLIMEBOSS-SLIMEBOSS` | — | — | — | Open for PR | — |
+
+## Player Installation
+
+1. Install vanilla **[SpireAdvisor](https://github.com/YuuLuo/spire-advisor)** (v1.9.0+) and the **Downfall** mod (STS2 v0.115.0+).
+2. Download `SpireAdvisorDownfall-v*.zip` from **[Releases](https://github.com/liangerrong/SpireAdvisorDownfall/releases)** and extract the `SpireAdvisorDownfall` folder into:
+   ```text
+   <Slay the Spire 2 Install Dir>\mods\SpireAdvisorDownfall\
+   ```
+3. Download character `.pt` checkpoints (e.g. `HERMIT-4m-ema.pt`) from **Releases** and place them into:
+   ```text
+   %LOCALAPPDATA%\SpireAdvisor\models\
+   ```
+4. Launch the game and pick a supported Downfall character—the advisor will hot-switch models automatically.
+
+> **Note**: Do not install the legacy test mod `SpireAdvisorHermit` alongside `SpireAdvisorDownfall`.
+
+## Repository Layout
+
+```text
+SpireAdvisorDownfall/
+├── mod/                      # Companion mod (C# Harmony + data-driven Python hook)
+│   ├── SpireAdvisorDownfallMain.cs
+│   ├── py_hook/sitecustomize.py
+│   └── vocab/                # Append-only Downfall vocabulary (see mod/vocab/README.md)
+├── scripts/
+│   └── build_release.ps1     # Build DLL and stage clean release folder
+├── training/                 # Headless host patches, vocab migration, and Colab training configs
+│   ├── patches/spirenet_v0115_downfall.patch
+│   ├── host/ModBootstrap.cs
+│   ├── scripts/migrate_mod_vocab.py
+│   ├── configs/
+│   └── notebooks/
+├── CONTRIBUTING.md           # Character claim workflow, vocab rules, and PR verification checklist
+└── README.md                 # 中文主文档
+```
+
+## Building from Source
+
+Requires `.NET 9 SDK` and a local installation of *Slay the Spire 2* + `SpireAdvisor`:
+
+```powershell
+.\scripts\build_release.ps1 -Sts2GameDir "C:\Program Files (x86)\Steam\steamapps\common\Slay the Spire 2"
+```
+
+## Contributing
+
+Contributions for additional Downfall characters, headless compatibility patches, and stronger checkpoints are welcome!
+Please read **[CONTRIBUTING.md](CONTRIBUTING.md)** and **[mod/vocab/README.md](mod/vocab/README.md)** before starting, especially regarding the current vocabulary scope and how to avoid character/card ID collisions across concurrent PRs.
+
+## License
+
+Licensed under the **[MIT + NO CLAUDE License (MITNC-1.0)](./LICENSE)** (`LicenseRef-MITNC-1.0`).
+
+## Acknowledgements & Compliance
+
+* Adapted from [YuuLuo/spirenet](https://github.com/YuuLuo/spirenet) and [YuuLuo/spire-advisor](https://github.com/YuuLuo/spire-advisor) for [lamali292/Downfall](https://github.com/lamali292/Downfall).
+* This repository contains **no** copyrighted *Slay the Spire 2* or third-party mod `.dll`/`.pck` binaries or game localization text. Developers extract those locally from their own Steam installation.
