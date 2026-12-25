@@ -30,3 +30,9 @@ runs/
 logs/
 *.log
 *.jsonl
+
+# Local personal study notes & workspace overlays (never upload to public repo)
+study/
+notes/
+*.local.md
+CLAUDE.local.md
