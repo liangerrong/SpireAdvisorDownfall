@@ -27,7 +27,7 @@ Even if you are just curious and do not plan to train models yourself, you can:
 | **Automaton** | `AUTOMATON-AUTOMATON` | — | — | — | Open for PR | — |
 | **Champ** | `CHAMP-CHAMP` | — | — | — | Open for PR | — |
 | **Snecko** | `SNECKO-SNECKO` | — | — | — | Open for PR | — |
-| **Slime Boss** | `SLIMEBOSS-SLIMEBOSS` | — | — | — | Open for PR | — |
+| **Slime Boss** | `SLIMEBOSS-SLIME_BOSS` | — | — | — | Open for PR | — |
 
 ## Player Installation
 

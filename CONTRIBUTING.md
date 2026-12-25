@@ -2,15 +2,18 @@
 
 欢迎提交新 Downfall 角色的无头适配、训练配置与权重！为了保证多角色在同一词表下长期兼容且避免多人并发 PR 导致 ID 撞车，提交 PR 前请遵循以下流程。
 
-## 1. 先开 Issue 认领，避免词表 ID 冲突
+## 1. 先开 Issue 认领，遵循统一词表规范
 
-* 请先查看 **[mod/vocab/README.md](mod/vocab/README.md)** 了解当前 `mod/vocab/vocab.json` 已收录的角色范围。
-* **当前现状**：仓库里的 `mod/vocab/vocab.json` 目前只收录了 **原版 STS2 + 隐士（`ID 11`）**，尚未合并全部 Downfall 角色。
+* 请先查看 **[mod/vocab/README.md](mod/vocab/README.md)** 了解当前 `mod/vocab/vocab.json` 的词表快照与哈希。
+* **当前现状**：仓库中的 `mod/vocab/vocab.json` 已统一收录 **原版 STS2（`0..10`）+ Downfall `v0.1.29` 全部 8 个角色（`ID 11..18`）**。你可以直接基于当前词表开展任意角色的适配验证或训练，无需自行修改词表。
 * **协作流程**：
-  1. 准备适配新角色前，请先在 **Issues** 留言认领（标明角色名）；
-  2. 你可以先在本地分支跑通该角色的无头宿主（`ModBootstrap.cs` 补丁、200 局压测、0 泄漏自检）；
-  3. **正式投入大算力训练前**，请先提草稿 PR 或与维护者对齐词表：由维护者按严格追加规则把新角色（或全量 Downfall 角色）合并进统一的 `mod/vocab/vocab.json`，确保所有历史 ID（`0..10` 原版 + `11` 隐士）前缀完全不变。
-  4. 已在旧版前缀词表上训练好的权重，可通过 `training/scripts/migrate_mod_vocab.py` 无损迁移到扩展后的统一词表。
+  1. 准备认领角色训练或新版本适配前，请先在 **Issues** 留言认领（标明角色名）；
+  2. 基于当前 `mod/vocab/` 跑通无头宿主（200 局压测与 0 泄漏自检），或用 `training/scripts/migrate_mod_vocab.py` 从原版 4M 底座无损迁移初始权重；
+  3. **仅当上游 STS2 或 Downfall 新增词条时**，才通过 `SpireHost --export-vocab <OUT_DIR> --merge mod/vocab/vocab.json` 严格在末尾追加，并同步更新 `catalog.json`、`removal-ratings.json` 与 `mod/vocab/README.md`；
+  4. 任何涉及 `mod/vocab/` 的改动，提交 PR 前必须运行词表自动校验并确认 `errors=0`：
+     ```powershell
+     python scripts/validate_vocab.py --baseline <prev_vocab.json>
+     ```
 * **无需修改伴生 Mod 主逻辑**：`SpireAdvisorDownfallMain.cs` 与 `mod/py_hook/sitecustomize.py` 均从 `vocab.json` 动态读取角色 ID 与词表哈希；如需中文文件名别名，可在 `sitecustomize.py` 的 `_EXTRA_ALIASES` 中补充一行。
 
 ## 2. 版权与大文件规范

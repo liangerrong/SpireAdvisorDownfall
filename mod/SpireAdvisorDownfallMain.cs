@@ -152,8 +152,14 @@ public static class SpireAdvisorDownfallMain
         try
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(vocabPath));
-            if (!doc.RootElement.TryGetProperty("character", out JsonElement chars) || chars.ValueKind != JsonValueKind.Array)
+            if (!doc.RootElement.TryGetProperty("categories", out JsonElement categories) ||
+                categories.ValueKind != JsonValueKind.Object ||
+                !categories.TryGetProperty("character", out JsonElement characterCat) ||
+                characterCat.ValueKind != JsonValueKind.Object ||
+                !characterCat.TryGetProperty("entries", out JsonElement chars) ||
+                chars.ValueKind != JsonValueKind.Array)
             {
+                Log.Warn("vocab.json missing categories.character.entries array.");
                 return;
             }
             int idx = 0;
@@ -162,11 +168,14 @@ public static class SpireAdvisorDownfallMain
                 if (idx >= FirstModCharacterId && elem.ValueKind == JsonValueKind.String)
                 {
                     string charId = elem.GetString() ?? "";
-                    if (!string.IsNullOrEmpty(charId))
+                    if (!string.IsNullOrEmpty(charId) && !charId.StartsWith('<'))
                     {
                         // Extract short keyword (e.g. "HERMIT-HERMIT" -> "hermit", "AWAKENED-AWAKENED" -> "awakened")
                         string shortName = charId.Contains('-') ? charId.Split('-')[0] : charId;
-                        _modCharacters.Add((shortName.ToLowerInvariant(), charId));
+                        if (!string.IsNullOrEmpty(shortName))
+                        {
+                            _modCharacters.Add((shortName.ToLowerInvariant(), charId));
+                        }
                     }
                 }
                 idx++;

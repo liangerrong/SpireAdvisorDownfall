@@ -1,5 +1,5 @@
 diff --git a/host/SpireHost.Core/Boot/Bootstraps.cs b/host/SpireHost.Core/Boot/Bootstraps.cs
-index bc56b06..7796036 100644
+index bc56b06..e431e68 100644
 --- a/host/SpireHost.Core/Boot/Bootstraps.cs
 +++ b/host/SpireHost.Core/Boot/Bootstraps.cs
 @@ -98,11 +98,11 @@ public static class LocalizationBootstrap
@@ -8,13 +8,13 @@ index bc56b06..7796036 100644
  
 -    /// <summary>SHA256 of the v0.114.0 English bundle that host\tools\prepare_game_dir.py builds from SlayTheSpire2.pck.</summary>
 -    public const string ExpectedBundleSha256 = "930ad636b677c4088f68aa3490191884b474cc43877fa27d872951e9524fd6eb";
-+    /// <summary>SHA256 of the v0.115.0 English bundle (with BaseLib + Downfall + Hermit merged).</summary>
-+    public const string ExpectedBundleSha256 = "469cd08ed2ffc84a8548355324a94905b68d6099b95cdf7ab40371cecff89c16";
++    /// <summary>SHA256 of the v0.115.0 English bundle (with BaseLib + Downfall + all 8 characters merged).</summary>
++    public const string ExpectedBundleSha256 = "45e84b286f91f954e0d4fd28fb1c6c87f4b04d227597ab86c5f363b45228820f";
  
 -    /// <summary>SHA256 of the identical v0.114.0 English bundle without a trailing LF.</summary>
 -    public const string ExpectedBundleSha256NoTrailingLf = "dae3f5c34f045ef580fe2ae7731383d3eae8831fa8363829cca35f47e63373b2";
 +    /// <summary>Optional alternate bundle SHA256.</summary>
-+    public const string ExpectedBundleSha256NoTrailingLf = "469cd08ed2ffc84a8548355324a94905b68d6099b95cdf7ab40371cecff89c16";
++    public const string ExpectedBundleSha256NoTrailingLf = "45e84b286f91f954e0d4fd28fb1c6c87f4b04d227597ab86c5f363b45228820f";
  
      public static int Tables;
      public static int Entries;

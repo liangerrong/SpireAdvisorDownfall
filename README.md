@@ -27,7 +27,7 @@
 | **铜制机械人（Automaton）** | `AUTOMATON-AUTOMATON` | — | — | — | 待认领 / 欢迎 PR | — |
 | **第一勇士（Champ）** | `CHAMP-CHAMP` | — | — | — | 待认领 / 欢迎 PR | — |
 | **异蛇（Snecko）** | `SNECKO-SNECKO` | — | — | — | 待认领 / 欢迎 PR | — |
-| **史莱姆老大（Slime Boss）** | `SLIMEBOSS-SLIMEBOSS` | — | — | — | 待认领 / 欢迎 PR | — |
+| **史莱姆老大（Slime Boss）** | `SLIMEBOSS-SLIME_BOSS` | — | — | — | 待认领 / 欢迎 PR | — |
 
 ## 玩家安装指南
 

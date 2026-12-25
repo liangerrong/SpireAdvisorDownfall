@@ -11,8 +11,9 @@
 
 ## 词表与多角色协作
 
-- 维护唯一一份 `mod/vocab/vocab.json`。新增 Downfall 角色时，必须在文件末尾严格追加词条，禁止删除、重排或修改既有原版（`0..10`）与已发布角色（当前为 `11: HERMIT-HERMIT`）的 ID。
+- 维护唯一一份 `mod/vocab/vocab.json`。新增词条时，必须在文件末尾严格追加，禁止删除、重排或修改既有原版（`0..10`）与已发布 Downfall `v0.1.29` 全部 8 个角色（`11..18`）的 ID。
 - 修改 `mod/vocab/vocab.json` 后，必须同步更新 `mod/vocab/catalog.json`、`mod/vocab/removal-ratings.json` 与 `mod/vocab/README.md` 中的词表快照信息。
+- 修改 `mod/vocab/` 内任意文件后，必须运行 `python scripts/validate_vocab.py --baseline <prev_vocab.json>` 并确认 0 报错。
 - 从旧版前缀词表迁移已训练权重时，必须使用 `training/scripts/migrate_mod_vocab.py` 进行跨 64 行对齐边界的无损迁移。
 
 ## 版权、协议与仓库卫生
