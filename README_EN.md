@@ -12,7 +12,7 @@ Built on the [SpireNet](https://github.com/YuuLuo/spirenet) architecture (**bidi
 
 Even if you are just curious and do not plan to train models yourself, you can:
 * Drop the companion mod and `.pt` checkpoints into your game to watch how an RL agent plays Downfall characters;
-* Explore emergent AI playstyle habits learned purely from win/loss self-play (e.g., the 121M-sample Hermit checkpoint reaches 85.0% greedy win rate on A5, leaning heavily into scaling/engine cards like Dissolve, Adapt, Determination, Grudge, and Quickdraw).
+* Explore emergent AI playstyle habits learned purely from win/loss self-play (e.g., the 182M-sample Hermit checkpoint reaches **89.0%** greedy win rate across 500 A5 games with a 31.5-card average deck, heavily favoring core engine and scaling cards like Glare, Flash Powder, Brawl, Roundhouse Kick, Dissolve, and Adapt).
 
 ## Model Capability Matrix
 
@@ -20,7 +20,7 @@ Even if you are just curious and do not plan to train models yourself, you can:
 
 | Character | Character ID | Model Size | Training Samples | Eval Benchmark | Status | Weights |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Hermit** | `HERMIT-HERMIT` | 4M EMA | 121M (`v3691`, training ongoing) | A5 greedy **85.0%** (34/40, avg floor 48.1)<br>A10 greedy **7.5%** (3/40, avg floor 39.5) | Usable | [Releases](https://github.com/liangerrong/SpireAdvisorDownfall/releases) |
+| **Hermit** | `HERMIT-HERMIT` | 4M EMA | 182M (`v5534`, training ongoing) | A5 greedy **89.0%** (445/500, 95% CI `[86.0%, 91.5%]`, avg floor 47.1, Act 3 door 95.4%) · [Full Report](docs/reports/hermit/v5534-a5-500g.md) | Usable | [Releases](https://github.com/liangerrong/SpireAdvisorDownfall/releases) |
 | **Awakened** | `AWAKENED-AWAKENED` | — | — | — | Open for PR | — |
 | **Hexaghost** | `HEXAGHOST-HEXAGHOST` | — | — | — | Open for PR | — |
 | **Guardian** | `GUARDIAN-GUARDIAN` | — | — | — | Open for PR | — |
@@ -48,6 +48,8 @@ Even if you are just curious and do not plan to train models yourself, you can:
 
 ```text
 SpireAdvisorDownfall/
+├── docs/
+│   └── reports/              # Per-character evaluation reports & card/relic habit tables
 ├── mod/                      # Companion mod (C# Harmony + data-driven Python hook)
 │   ├── SpireAdvisorDownfallMain.cs
 │   ├── py_hook/sitecustomize.py
