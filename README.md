@@ -55,11 +55,14 @@ SpireAdvisorDownfall/
 │   ├── py_hook/sitecustomize.py
 │   └── vocab/                # 追加式 Downfall 词表（详见 mod/vocab/README.md）
 ├── scripts/
-│   └── build_release.ps1     # 一键编译并打包发布目录
-├── training/                 # 面向贡献者的无头宿主补丁、词表迁移与 Colab 训练配置
+│   ├── build_release.ps1     # 一键编译并打包发布目录
+│   └── validate_vocab.py     # 词表追加式规范与哈希校验
+├── training/                 # 面向贡献者的无头宿主补丁、词表迁移、评测与 Colab 训练配置
 │   ├── patches/spirenet_v0115_downfall.patch
 │   ├── host/ModBootstrap.cs
-│   ├── scripts/migrate_mod_vocab.py
+│   ├── scripts/
+│   │   ├── migrate_mod_vocab.py
+│   │   └── eval_report.py
 │   ├── configs/
 │   └── notebooks/
 ├── CONTRIBUTING.md           # 新增角色认领流程、词表规范与 PR 验收标准

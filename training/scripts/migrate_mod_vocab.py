@@ -7,10 +7,10 @@ and zero-initializes newly added ID rows and newly added one-hot feature columns
 Usage (from py/):
     python -B scripts/migrate_mod_vocab.py \
         --in ../models/ironclad-4m-ema.pt \
-        --out ../models/hermit-4m-init.pt \
+        --out ../models/downfall-4m-init.pt \
         --old-vocab ../host/vocab/vocab.json \
-        --new-vocab ../host/vocab_hermit/vocab.json \
-        --new-catalog ../host/vocab_hermit/catalog.json
+        --new-vocab ../host/vocab_downfall/vocab.json \
+        --new-catalog ../host/vocab_downfall/catalog.json
 """
 from __future__ import annotations
 

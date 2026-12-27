@@ -26,9 +26,10 @@ Copy-Item (Join-Path $repoRoot "mod\SpireAdvisorDownfall.json") (Join-Path $OutD
 Copy-Item (Join-Path $repoRoot "mod\py_hook\sitecustomize.py") (Join-Path $OutDir "py_hook\sitecustomize.py") -Force
 foreach ($f in @("vocab.json", "catalog.json", "removal-ratings.json")) {
     $src = Join-Path $repoRoot "mod\vocab\$f"
-    if (Test-Path $src) {
-        Copy-Item $src (Join-Path $OutDir "vocab\$f") -Force
+    if (-not (Test-Path $src)) {
+        throw "Required vocab file missing: $src"
     }
+    Copy-Item $src (Join-Path $OutDir "vocab\$f") -Force
 }
 
 Write-Host "[3/3] Done! To install locally, copy '$OutDir' into '$Sts2GameDir\mods\SpireAdvisorDownfall'." -ForegroundColor Green

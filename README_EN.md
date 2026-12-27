@@ -55,11 +55,14 @@ SpireAdvisorDownfall/
 │   ├── py_hook/sitecustomize.py
 │   └── vocab/                # Append-only Downfall vocabulary (see mod/vocab/README.md)
 ├── scripts/
-│   └── build_release.ps1     # Build DLL and stage clean release folder
-├── training/                 # Headless host patches, vocab migration, and Colab training configs
+│   ├── build_release.ps1     # Build DLL and stage clean release folder
+│   └── validate_vocab.py     # Append-only vocabulary and hash validator
+├── training/                 # Headless host patches, vocab migration, eval, and Colab configs
 │   ├── patches/spirenet_v0115_downfall.patch
 │   ├── host/ModBootstrap.cs
-│   ├── scripts/migrate_mod_vocab.py
+│   ├── scripts/
+│   │   ├── migrate_mod_vocab.py
+│   │   └── eval_report.py
 │   ├── configs/
 │   └── notebooks/
 ├── CONTRIBUTING.md           # Character claim workflow, vocab rules, and PR verification checklist

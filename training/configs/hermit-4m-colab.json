@@ -20,7 +20,7 @@
   "forecast": true,
   "calc": true,
   "removal_rule": true,
-  "removal_ratings": "configs/removal-ratings.json",
+  "removal_ratings": "../host/vocab_downfall/removal-ratings.json",
   "map_tokens": "no_combat",
   "route_summary": true,
   "second_boss_table": true,

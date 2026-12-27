@@ -269,9 +269,11 @@ public static class SpireAdvisorDownfallMain
         {
             return;
         }
+        string normalized = __0.Replace("_", "").Replace("-", "");
         foreach (var (keyword, charId) in _modCharacters)
         {
-            if (__0.Contains(keyword, StringComparison.OrdinalIgnoreCase))
+            if (__0.Contains(keyword, StringComparison.OrdinalIgnoreCase) ||
+                normalized.Contains(keyword, StringComparison.OrdinalIgnoreCase))
             {
                 __result = charId;
                 return;
