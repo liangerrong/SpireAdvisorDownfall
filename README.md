@@ -12,7 +12,7 @@
 
 哪怕你不打算自己训练模型，也可以直接：
 * 下载 Release 里的伴生 Mod 与 `.pt` 权重，在游戏里看看 AI 会怎么打 Downfall 角色；
-* 观察 AI 在完全没有人类规则干预下自己摸索出的选牌偏好、路线纪律与卡组厚度（例如 182M 样本的史莱姆老大 AI 在 A10 500 局贪心评测已达 **60.8%** 胜率，257M 样本的隐士 AI 在 A5 500 局贪心评测达 **91.8%** 胜率）。
+* 观察 AI 在完全没有人类规则干预下自己摸索出的选牌偏好、路线纪律与卡组厚度（例如 182M 样本的史莱姆老大 AI 在 A10 500 局贪心评测已达 **60.8%** 胜率，257M 样本的隐士 AI 在 A10 500 局贪心评测达 **25.8%**、A5 达 **91.8%**）。
 
 ## 模型能力一览（多角色矩阵）
 
@@ -20,7 +20,7 @@
 
 | 角色 | 角色 ID | 模型规模 | 训练样本量 | 评估基准胜率 | 当前状态 | 权重下载 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **隐士（Hermit）** | `HERMIT-HERMIT` | 4M EMA | 257M（`v7806`，甜点版） | A5 贪心 **91.8%**（459/500，95% CI `[89.1%, 93.9%]`，均层 47.1，三幕门 96.0%）· [详细报告](docs/reports/hermit/v7806-a5-500g.md) | 可用 | [Releases](https://github.com/liangerrong/SpireAdvisorDownfall/releases) |
+| **隐士（Hermit）** | `HERMIT-HERMIT` | 4M EMA | 257M（`v7806`，甜点版） | A10 贪心 **25.8%**（129/500，95% CI `[22.2%, 29.8%]`，均层 43.1，三幕门 72.6%；A5 500 局 **91.8%**）· [详细报告](docs/reports/hermit/v7806-a10-500g.md) | 可用 | [Releases](https://github.com/liangerrong/SpireAdvisorDownfall/releases) |
 | **觉醒者（Awakened）** | `AWAKENED-AWAKENED` | — | — | — | 待认领 / 欢迎 PR | — |
 | **六火亡魂（Hexaghost）** | `HEXAGHOST-HEXAGHOST` | — | — | — | 待认领 / 欢迎 PR | — |
 | **守护者（Guardian）** | `GUARDIAN-GUARDIAN` | — | — | — | 待认领 / 欢迎 PR | — |

@@ -12,7 +12,7 @@ Built on the [SpireNet](https://github.com/YuuLuo/spirenet) architecture (**bidi
 
 Even if you are just curious and do not plan to train models yourself, you can:
 * Drop the companion mod and `.pt` checkpoints into your game to watch how an RL agent plays Downfall characters;
-* Explore emergent AI playstyle habits learned purely from win/loss self-play (e.g., the 182M-sample Slime Boss checkpoint reaches **60.8%** greedy win rate across 500 A10 games, and the 257M-sample Hermit checkpoint reaches **91.8%** across 500 A5 games).
+* Explore emergent AI playstyle habits learned purely from win/loss self-play (e.g., the 182M-sample Slime Boss checkpoint reaches **60.8%** greedy win rate across 500 A10 games, and the 257M-sample Hermit checkpoint reaches **25.8%** on A10 / **91.8%** on A5 across 500 games).
 
 ## Model Capability Matrix
 
@@ -20,7 +20,7 @@ Even if you are just curious and do not plan to train models yourself, you can:
 
 | Character | Character ID | Model Size | Training Samples | Eval Benchmark | Status | Weights |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Hermit** | `HERMIT-HERMIT` | 4M EMA | 257M (`v7806`, sweet-spot) | A5 greedy **91.8%** (459/500, 95% CI `[89.1%, 93.9%]`, avg floor 47.1, Act 3 door 96.0%) · [Full Report](docs/reports/hermit/v7806-a5-500g.md) | Usable | [Releases](https://github.com/liangerrong/SpireAdvisorDownfall/releases) |
+| **Hermit** | `HERMIT-HERMIT` | 4M EMA | 257M (`v7806`, sweet-spot) | A10 greedy **25.8%** (129/500, 95% CI `[22.2%, 29.8%]`, avg floor 43.1, Act 3 door 72.6%; A5 500g **91.8%**) · [Full Report](docs/reports/hermit/v7806-a10-500g.md) | Usable | [Releases](https://github.com/liangerrong/SpireAdvisorDownfall/releases) |
 | **Awakened** | `AWAKENED-AWAKENED` | — | — | — | Open for PR | — |
 | **Hexaghost** | `HEXAGHOST-HEXAGHOST` | — | — | — | Open for PR | — |
 | **Guardian** | `GUARDIAN-GUARDIAN` | — | — | — | Open for PR | — |
