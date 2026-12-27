@@ -12,7 +12,7 @@
 
 哪怕你不打算自己训练模型，也可以直接：
 * 下载 Release 里的伴生 Mod 与 `.pt` 权重，在游戏里看看 AI 会怎么打 Downfall 角色；
-* 观察 AI 在完全没有人类规则干预下自己摸索出的选牌偏好、路线纪律与卡组厚度（例如 182M 样本的史莱姆老大 AI 在 A8 500 局贪心评测已达 **96.6%** 胜率，257M 样本的隐士 AI 在 A5 500 局贪心评测达 **91.8%** 胜率）。
+* 观察 AI 在完全没有人类规则干预下自己摸索出的选牌偏好、路线纪律与卡组厚度（例如 182M 样本的史莱姆老大 AI 在 A10 500 局贪心评测已达 **60.8%** 胜率，257M 样本的隐士 AI 在 A5 500 局贪心评测达 **91.8%** 胜率）。
 
 ## 模型能力一览（多角色矩阵）
 
@@ -27,7 +27,7 @@
 | **铜制机械人（Automaton）** | `AUTOMATON-AUTOMATON` | — | — | — | 待认领 / 欢迎 PR | — |
 | **第一勇士（Champ）** | `CHAMP-CHAMP` | — | — | — | 待认领 / 欢迎 PR | — |
 | **异蛇（Snecko）** | `SNECKO-SNECKO` | — | — | — | 待认领 / 欢迎 PR | — |
-| **史莱姆老大（Slime Boss）** | `SLIMEBOSS-SLIME_BOSS` | 4M EMA | 182M（`v5546`，甜点版） | A8 贪心 **96.6%**（483/500，95% CI `[94.6%, 97.9%]`，均层 47.5，三幕门 97.8%）· [详细报告](docs/reports/slimeboss/v5546-a8-500g.md) | 可用 | [Releases](https://github.com/liangerrong/SpireAdvisorDownfall/releases) |
+| **史莱姆老大（Slime Boss）** | `SLIMEBOSS-SLIME_BOSS` | 4M EMA | 182M（`v5546`，甜点版） | A10 贪心 **60.8%**（304/500，95% CI `[56.5%, 65.0%]`，均层 46.0，三幕门 88.2%；A8 500 局 **96.6%**）· [详细报告](docs/reports/slimeboss/v5546-a10-500g.md) | 可用 | [Releases](https://github.com/liangerrong/SpireAdvisorDownfall/releases) |
 
 ## 玩家安装指南
 

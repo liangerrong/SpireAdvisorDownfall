@@ -898,13 +898,21 @@ def compute_playstyle_discipline(
                 )
             )
 
-    # Campfire choices
-    rest_items = [(k.split(":", 1)[1], v) for k, v in totals.items() if k.startswith("rest:") and v > 0]
+    # Campfire choices (exclude PROCEED which is just leaving the campfire after acting)
+    rest_items = [
+        (k.split(":", 1)[1], v)
+        for k, v in totals.items()
+        if k.startswith("rest:") and v > 0 and k.split(":", 1)[1].upper() != "PROCEED"
+    ]
     rest_total = sum(v for _, v in rest_items)
     if rest_total > 0:
         rest_items.sort(key=lambda x: (-x[1], x[0]))
-        parts_s = [f"{name} {_pct(v / rest_total)} ({v / n:.2f}/局)" if zh else f"{name} {_pct(v / rest_total)} ({v / n:.2f}/run)"
-                   for name, v in rest_items[:4]]
+        parts_s = [
+            f"{_disp_rest(name, lang)} {_pct(v / rest_total)} ({v / n:.2f}/局)"
+            if zh
+            else f"{name} {_pct(v / rest_total)} ({v / n:.2f}/run)"
+            for name, v in rest_items[:4]
+        ]
         rows.append(
             PlaystyleMetricRow(
                 category="篝火策略" if zh else "Campfire",
@@ -939,7 +947,7 @@ def compute_playstyle_discipline(
     pot_rooms = [(k.split(":", 1)[1], v) for k, v in totals.items() if k.startswith("potions_used:") and v > 0]
     if pot_rooms or potions_end:
         pot_rooms.sort(key=lambda x: (-x[1], x[0]))
-        p_bits = [f"{rm} {v / n:.2f}" for rm, v in pot_rooms[:4]]
+        p_bits = [f"{_disp_room(rm, lang)} {v / n:.2f}" for rm, v in pot_rooms[:4]]
         if potions_end:
             mean_end = sum(potions_end) / len(potions_end)
             p_bits.append(f"终局剩余 {mean_end:.2f}" if zh else f"left at end {mean_end:.2f}")
@@ -1018,6 +1026,53 @@ def compute_deck_archetypes(
 
 
 # =========================================================================== markdown rendering
+
+
+_ROOM_ZH: dict[str, str] = {
+    "Boss": "首领",
+    "Elite": "精英",
+    "Monster": "普通怪",
+    "Event": "事件",
+    "Shop": "商店",
+    "RestSite": "篝火",
+    "Treasure": "宝箱",
+    "Map": "地图",
+    "Unknown": "未知",
+}
+
+_REST_ZH: dict[str, str] = {
+    "SMITH": "锻造升级",
+    "HEAL": "休息回血",
+    "RESTORE": "恢复",
+    "DIG": "挖掘",
+    "LIFT": "举重",
+    "RECALL": "回忆",
+    "TOKE": "删牌",
+    "HATCH": "孵化",
+    "MEND": "修补",
+    "CLONE": "复制",
+}
+
+
+def _disp_room(room: str, lang: str) -> str:
+    return _ROOM_ZH.get(room, room) if lang == "zh" else room
+
+
+def _disp_rest(action: str, lang: str) -> str:
+    return _REST_ZH.get(action.upper(), action) if lang == "zh" else action
+
+
+def _disp_encounter(enc: str, z_map: Mapping[str, Mapping[str, str]], lang: str) -> str:
+    if lang != "zh":
+        return enc
+    parts = [p.strip() for p in enc.split("+")]
+    translated = []
+    for p in parts:
+        nm = _disp_name(p, "monster", z_map, lang)
+        if nm == p and p in _ROOM_ZH:
+            nm = _ROOM_ZH[p]
+        translated.append(nm)
+    return " + ".join(translated)
 
 
 def _pct(val: float | None, decimals: int = 1) -> str:
@@ -1393,7 +1448,7 @@ def render_markdown_report(
             (f"第{a}幕 {cnt} 局 ({_pct(sh)})" if zh else f"Act {a}: {cnt} ({_pct(sh)})")
             for a, cnt, sh in loss_sum.by_act
         ]
-        room_bits = [f"{rm} {cnt} ({_pct(sh)})" for rm, cnt, sh in loss_sum.by_room]
+        room_bits = [f"{_disp_room(rm, lang)} {cnt} ({_pct(sh)})" for rm, cnt, sh in loss_sum.by_room]
         summary_line = (
             f"总败局 {loss_sum.total_losses} 局"
             + (f" · 分幕分布：{' / '.join(act_bits)}" if act_bits else "")
@@ -1415,9 +1470,9 @@ def render_markdown_report(
                 [":---", ":---:", ":---", "---:", "---:", "---:"],
                 [
                     [
-                        k.encounter,
-                        f"Act {k.act}" if k.act is not None else "—",
-                        k.room,
+                        _disp_encounter(k.encounter, z_map, lang),
+                        (f"第{k.act}幕" if zh else f"Act {k.act}") if k.act is not None else "—",
+                        _disp_room(k.room, lang),
                         str(k.deaths),
                         _pct(k.loss_share),
                         f"{k.mean_floor:.1f}",
