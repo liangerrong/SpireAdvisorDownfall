@@ -34,5 +34,8 @@ logs/
 # Local personal study notes & workspace overlays (never upload to public repo)
 study/
 notes/
+AGENTS.md
+GEMINI.md
+CLAUDE.md
 *.local.md
 CLAUDE.local.md
