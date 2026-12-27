@@ -12,7 +12,7 @@ Built on the [SpireNet](https://github.com/YuuLuo/spirenet) architecture (**bidi
 
 Even if you are just curious and do not plan to train models yourself, you can:
 * Drop the companion mod and `.pt` checkpoints into your game to watch how an RL agent plays Downfall characters;
-* Explore emergent AI playstyle habits learned purely from win/loss self-play (e.g., the 257M-sample Hermit checkpoint reaches **91.8%** greedy win rate across 500 A5 games with a 31.0-card average deck, heavily favoring core engine and scaling cards like Glare, Flash Powder, Adapt, Dissolve, and Brawl).
+* Explore emergent AI playstyle habits learned purely from win/loss self-play (e.g., the 182M-sample Slime Boss checkpoint reaches **96.6%** greedy win rate across 500 A8 games, and the 257M-sample Hermit checkpoint reaches **91.8%** across 500 A5 games).
 
 ## Model Capability Matrix
 
@@ -27,7 +27,7 @@ Even if you are just curious and do not plan to train models yourself, you can:
 | **Automaton** | `AUTOMATON-AUTOMATON` | — | — | — | Open for PR | — |
 | **Champ** | `CHAMP-CHAMP` | — | — | — | Open for PR | — |
 | **Snecko** | `SNECKO-SNECKO` | — | — | — | Open for PR | — |
-| **Slime Boss** | `SLIMEBOSS-SLIME_BOSS` | — | — | — | Open for PR | — |
+| **Slime Boss** | `SLIMEBOSS-SLIME_BOSS` | 4M EMA | 182M (`v5546`, sweet-spot) | A8 greedy **96.6%** (483/500, 95% CI `[94.6%, 97.9%]`, avg floor 47.5, Act 3 door 97.8%) · [Full Report](docs/reports/slimeboss/v5546-a8-500g.md) | Usable | [Releases](https://github.com/liangerrong/SpireAdvisorDownfall/releases) |
 
 ## Player Installation
 
