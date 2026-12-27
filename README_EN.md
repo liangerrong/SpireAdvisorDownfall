@@ -29,6 +29,15 @@ Even if you are just curious and do not plan to train models yourself, you can:
 | **Snecko** | `SNECKO-SNECKO` | — | — | — | Open for PR | — |
 | **Slime Boss** | `SLIMEBOSS-SLIME_BOSS` | 4M EMA | 182M (`v5546`, sweet-spot) | A10 greedy **60.8%** (304/500, 95% CI `[56.5%, 65.0%]`, avg floor 46.0, Act 3 door 88.2%; A8 500g **96.6%**) · [Full Report](docs/reports/slimeboss/v5546-a10-500g.md) | Usable | [Releases](https://github.com/liangerrong/SpireAdvisorDownfall/releases) |
 
+### Why Dedicated RL Training? (Zero-Shot Baseline vs. Trained)
+
+Losslessly migrating a vanilla 4M checkpoint onto the Downfall vocabulary without RL fine-tuning (0 samples: keeps vanilla enemy/event/potion/stat knowledge, but has zero learned experience on modded cards and relics) vs. our trained sweet-spot checkpoints on the same 500-game greedy panel (`rng_seed=20261225`):
+
+| Character (Ascension) | Zero-Shot Migrated Baseline (0 samples) | Trained Sweet-Spot | Net Gain |
+| :--- | :--- | :--- | :--- |
+| **Slime Boss (A8)** | **15.8%** (79/500) · avg floor 28.4 · Act 3 door 24.2% | **96.6%** (483/500) · avg floor 47.5 · Act 3 door 97.8% | **+80.8 pp** (+19.1 floors) |
+| **Hermit (A5)** | **3.6%** (18/500) · avg floor 18.6 · Act 3 door 5.2% | **91.8%** (459/500) · avg floor 47.1 · Act 3 door 96.0% | **+88.2 pp** (+28.5 floors) |
+
 ## Player Installation
 
 1. Install vanilla **[SpireAdvisor](https://github.com/YuuLuo/spire-advisor)** (v1.9.0+) and the **Downfall** mod (STS2 v0.115.0+).
