@@ -402,6 +402,74 @@ class TestEvalReport(unittest.TestCase):
         self.assertIn("spire.habit_eval", cmd)
         self.assertIn("--no-graphs", cmd)
 
+    def test_general_relics_sorted_by_held_games_not_raw_winrate(self) -> None:
+        games = [
+            {"win": True, "relics_held": ["COMMON_A", "RARE_LUCKY"]},
+            {"win": True, "relics_held": ["COMMON_A"]},
+            {"win": False, "relics_held": ["COMMON_A"]},
+            {"win": False, "relics_held": []},
+        ]
+        rows = er.compute_general_relics(games, {"COMMON_A": "Common", "RARE_LUCKY": "Rare"}, min_offered=1, top_n=10)
+        # COMMON_A held 3 times (66.7% WR) must rank above RARE_LUCKY held 1 time (100% WR)
+        self.assertEqual(rows[0].relic, "COMMON_A")
+        self.assertEqual(rows[0].held_games, 3)
+        self.assertAlmostEqual(rows[0].lift_vs_base_pp, (2 / 3 - 0.5) * 100.0)
+        self.assertEqual(rows[1].relic, "RARE_LUCKY")
+
+    def test_lowest_pick_cards_loss_causes_discipline_and_archetypes(self) -> None:
+        games = _make_sample_games()
+        # Enrich loss rows with act/room/enemies and counts/boss_start_team_hp/potions
+        games[0]["counts"] = {"elites_entered_act1": 2, "map_choice_elite_vs_other_act1": 3, "map_chose_elite_when_alternative_act1": 2, "rest:SMITH": 3, "rest:HEAL": 1, "shop_visits": 2, "removal_affordable_with_target": 2, "removal_bought": 1, "potions_used:Boss": 2}
+        games[0]["boss_start_team_hp"] = [0.85, 0.75, 0.90]
+        games[0]["potions_held_at_end"] = 1
+        games[2]["act"] = 3
+        games[2]["room"] = "Boss"
+        games[2]["enemies"] = ["TIME_EATER"]
+        games[3]["act"] = 2
+        games[3]["room"] = "Elite"
+        games[3]["enemies"] = ["SLAVERS"]
+
+        card_r, relic_r = _make_sample_rarities()
+        traps = er.compute_lowest_pick_cards(games, card_r, min_offered=2, top_n=5)
+        self.assertTrue(len(traps) >= 1)
+        self.assertEqual(traps[0].card, "SKIP_ME")
+
+        loss_sum = er.compute_loss_causes(games, top_n=5)
+        self.assertIsNotNone(loss_sum)
+        assert loss_sum is not None
+        self.assertEqual(loss_sum.total_losses, 2)
+        self.assertEqual({k.encounter for k in loss_sum.killers}, {"TIME_EATER", "SLAVERS"})
+
+        disc = er.compute_playstyle_discipline(games, lang="zh")
+        cats = {r.category for r in disc}
+        self.assertIn("路线 / 精英", cats)
+        self.assertIn("篝火策略", cats)
+        self.assertIn("商店 / 删牌", cats)
+        self.assertIn("药水纪律", cats)
+        self.assertIn("血线控制", cats)
+
+        pairs = er.compute_deck_archetypes(games, card_r, min_cooccur=2, top_n=5)
+        self.assertEqual(len(pairs), 1)
+        self.assertEqual((pairs[0].card_a, pairs[0].card_b), ("DEADEYE", "SCALING_FORM"))
+        self.assertEqual(pairs[0].cooccur_games, 2)
+
+        md = er.render_markdown_report(
+            games,
+            card_rarities=card_r,
+            relic_rarities=relic_r,
+            lang="zh",
+            min_picked=1,
+            min_skipped=1,
+            min_offered=2,
+            min_act_offered=2,
+        )
+        self.assertIn("### 2e. 最低选取率", md)
+        self.assertIn("### 3d. 通用遗物", md)
+        self.assertIn("vs 基准", md)
+        self.assertIn("## 4. 败局死因解剖", md)
+        self.assertIn("## 5. 路线、篝火、商店与药水纪律", md)
+        self.assertIn("## 6. 核心牌共现骨架", md)
+
 
 if __name__ == "__main__":
     unittest.main()

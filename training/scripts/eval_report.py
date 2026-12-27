@@ -109,6 +109,51 @@ class GeneralRelicRow:
     held_games: int
     held_rate: float
     held_wr: float | None
+    lift_vs_base_pp: float | None = None
+
+
+@dataclass(frozen=True)
+class CardTrapRow:
+    card: str
+    rarity: str
+    picked: int
+    offered: int
+    pick_rate: float
+    pick_wr: float | None
+    skip_wr: float | None
+
+
+@dataclass(frozen=True)
+class LossKillerRow:
+    encounter: str
+    act: int | None
+    room: str
+    deaths: int
+    loss_share: float
+    mean_floor: float
+
+
+@dataclass(frozen=True)
+class LossSummary:
+    total_losses: int
+    by_act: list[tuple[int, int, float]]
+    by_room: list[tuple[str, int, float]]
+    killers: list[LossKillerRow]
+
+
+@dataclass(frozen=True)
+class PlaystyleMetricRow:
+    category: str
+    metric: str
+    value: str
+
+
+@dataclass(frozen=True)
+class DeckPairRow:
+    card_a: str
+    card_b: str
+    cooccur_games: int
+    win_deck_share: float
 
 
 # =========================================================================== helpers
@@ -648,6 +693,8 @@ def compute_general_relics(
                     held_wins[r] += 1
 
     all_relics = set(offered) | set(held_games)
+    total_wins = sum(1 for g in games if _is_win(g))
+    base_wr = (total_wins / n_games) if n_games > 0 else 0.0
     rows: list[GeneralRelicRow] = []
     for relic in all_relics:
         off_cnt = offered[relic]
@@ -655,6 +702,7 @@ def compute_general_relics(
         if off_cnt < min_offered and hg < min_offered:
             continue
         p_cnt = picked[relic]
+        h_wr = (held_wins[relic] / hg) if hg > 0 else None
         rows.append(
             GeneralRelicRow(
                 relic=relic,
@@ -664,18 +712,309 @@ def compute_general_relics(
                 pick_rate=(p_cnt / off_cnt) if off_cnt > 0 else None,
                 held_games=hg,
                 held_rate=(hg / n_games) if n_games > 0 else 0.0,
-                held_wr=(held_wins[relic] / hg) if hg > 0 else None,
+                held_wr=h_wr,
+                lift_vs_base_pp=((h_wr - base_wr) * 100.0) if h_wr is not None else None,
             )
         )
+    # Sort by held_games descending (avoid sorting by raw held_wr which cherry-picks 100% rows).
     rows.sort(
         key=lambda r: (
-            -(r.held_wr if r.held_wr is not None else -1.0),
             -r.held_games,
             -(r.pick_rate if r.pick_rate is not None else -1.0),
+            -r.offered,
             r.relic,
         )
     )
     return rows[:top_n] if top_n is not None else rows
+
+
+def compute_lowest_pick_cards(
+    games: Sequence[Mapping[str, Any]],
+    card_rarities: Mapping[str, str],
+    *,
+    min_offered: int = 20,
+    top_n: int | None = 10,
+) -> list[CardTrapRow]:
+    """Compute lowest pick-rate cards (AI-avoided / trap cards) among frequently offered cards."""
+    offered: dict[str, int] = defaultdict(int)
+    picked: dict[str, int] = defaultdict(int)
+    pick_g: dict[str, int] = defaultdict(int)
+    pick_w: dict[str, int] = defaultdict(int)
+    skip_g: dict[str, int] = defaultdict(int)
+    skip_w: dict[str, int] = defaultdict(int)
+
+    for g in games:
+        offers = g.get("card_reward_offers")
+        if not isinstance(offers, list):
+            continue
+        win = _is_win(g)
+        seen_in_game: set[str] = set()
+        picked_in_game: set[str] = set()
+        for off in offers:
+            if not isinstance(off, Mapping):
+                continue
+            cards = off.get("cards") or ()
+            p = off.get("picked")
+            p_norm = _norm_name(p) if p else None
+            for c in cards:
+                if not c:
+                    continue
+                cn = _norm_name(c)
+                offered[cn] += 1
+                seen_in_game.add(cn)
+            if p_norm:
+                picked[p_norm] += 1
+                picked_in_game.add(p_norm)
+        for cn in seen_in_game:
+            if cn in picked_in_game:
+                pick_g[cn] += 1
+                if win:
+                    pick_w[cn] += 1
+            else:
+                skip_g[cn] += 1
+                if win:
+                    skip_w[cn] += 1
+
+    rows: list[CardTrapRow] = []
+    for cn, off_cnt in offered.items():
+        if off_cnt < min_offered:
+            continue
+        p_cnt = picked[cn]
+        rows.append(
+            CardTrapRow(
+                card=cn,
+                rarity=card_rarities.get(cn, "—"),
+                picked=p_cnt,
+                offered=off_cnt,
+                pick_rate=p_cnt / off_cnt,
+                pick_wr=(pick_w[cn] / pick_g[cn]) if pick_g[cn] > 0 else None,
+                skip_wr=(skip_w[cn] / skip_g[cn]) if skip_g[cn] > 0 else None,
+            )
+        )
+    rows.sort(key=lambda r: (r.pick_rate, -r.offered, r.card))
+    return rows[:top_n] if top_n is not None else rows
+
+
+def compute_loss_causes(
+    games: Sequence[Mapping[str, Any]],
+    *,
+    top_n: int = 10,
+) -> LossSummary | None:
+    """Summarize defeat causes by Act, Room type, and killer enemy encounter."""
+    losses = [g for g in games if not _is_win(g)]
+    if not losses:
+        return None
+    n_loss = len(losses)
+    act_cnt: dict[int, int] = defaultdict(int)
+    room_cnt: dict[str, int] = defaultdict(int)
+    killer_floors: dict[tuple[str, int | None, str], list[int]] = defaultdict(list)
+
+    for g in losses:
+        act_raw = g.get("act")
+        act = int(act_raw) if act_raw is not None else None
+        if act is not None:
+            act_cnt[act] += 1
+        room = str(g.get("room") or "Unknown")
+        room_cnt[room] += 1
+        enemies = g.get("enemies")
+        if isinstance(enemies, list) and enemies:
+            enc = " + ".join(str(x) for x in enemies if x)
+        else:
+            enc = room
+        fl = int(g.get("floor") or 0)
+        killer_floors[(enc, act, room)].append(fl)
+
+    by_act = [(a, cnt, cnt / n_loss) for a, cnt in sorted(act_cnt.items())]
+    by_room = [(r, cnt, cnt / n_loss) for r, cnt in sorted(room_cnt.items(), key=lambda x: (-x[1], x[0]))]
+    killers = [
+        LossKillerRow(
+            encounter=enc,
+            act=act,
+            room=room,
+            deaths=len(fls),
+            loss_share=len(fls) / n_loss,
+            mean_floor=sum(fls) / len(fls),
+        )
+        for (enc, act, room), fls in killer_floors.items()
+    ]
+    killers.sort(key=lambda r: (-r.deaths, r.mean_floor, r.encounter))
+    return LossSummary(
+        total_losses=n_loss,
+        by_act=by_act,
+        by_room=by_room,
+        killers=killers[:top_n],
+    )
+
+
+def compute_playstyle_discipline(
+    games: Sequence[Mapping[str, Any]],
+    *,
+    lang: str = "zh",
+) -> list[PlaystyleMetricRow]:
+    """Summarize route, campfire, shop removal, potion usage, and boss-entry HP discipline."""
+    if not games:
+        return []
+    zh = lang == "zh"
+    n = len(games)
+    totals: dict[str, float] = defaultdict(float)
+    has_counts = False
+    boss_hp_by_act: dict[int, list[float]] = defaultdict(list)
+    potions_end: list[int] = []
+
+    for g in games:
+        cnts = g.get("counts")
+        if isinstance(cnts, Mapping) and cnts:
+            has_counts = True
+            for k, v in cnts.items():
+                if isinstance(v, (int, float)):
+                    totals[str(k)] += float(v)
+        bhp = g.get("boss_start_team_hp")
+        if isinstance(bhp, list):
+            for idx, val in enumerate(bhp):
+                if isinstance(val, (int, float)):
+                    boss_hp_by_act[idx + 1].append(float(val))
+        pe = g.get("potions_held_at_end")
+        if isinstance(pe, (int, float)):
+            potions_end.append(int(pe))
+
+    if not has_counts and not boss_hp_by_act and not potions_end:
+        return []
+
+    rows: list[PlaystyleMetricRow] = []
+    # Route & Elites
+    for act in (1, 2, 3):
+        entered = totals.get(f"elites_entered_act{act}", 0.0)
+        ch_tot = totals.get(f"map_choice_elite_vs_other_act{act}", 0.0)
+        ch_yes = totals.get(f"map_chose_elite_when_alternative_act{act}", 0.0)
+        if entered > 0 or ch_tot > 0:
+            appetite = f"（有替代路线时选精英 {_pct(ch_yes / ch_tot)}）" if (zh and ch_tot > 0) else (
+                f" (elite appetite w/ alt: {_pct(ch_yes / ch_tot)})" if ch_tot > 0 else ""
+            )
+            rows.append(
+                PlaystyleMetricRow(
+                    category="路线 / 精英" if zh else "Route / Elites",
+                    metric=f"第{act}幕场均精英" if zh else f"Act {act} Elites / Run",
+                    value=f"{entered / n:.2f}{appetite}",
+                )
+            )
+
+    # Campfire choices
+    rest_items = [(k.split(":", 1)[1], v) for k, v in totals.items() if k.startswith("rest:") and v > 0]
+    rest_total = sum(v for _, v in rest_items)
+    if rest_total > 0:
+        rest_items.sort(key=lambda x: (-x[1], x[0]))
+        parts_s = [f"{name} {_pct(v / rest_total)} ({v / n:.2f}/局)" if zh else f"{name} {_pct(v / rest_total)} ({v / n:.2f}/run)"
+                   for name, v in rest_items[:4]]
+        rows.append(
+            PlaystyleMetricRow(
+                category="篝火策略" if zh else "Campfire",
+                metric="选项分布" if zh else "Action Split",
+                value=" · ".join(parts_s),
+            )
+        )
+
+    # Shop & Card Removal
+    shops = totals.get("shop_visits", 0.0)
+    rem_aff = totals.get("removal_affordable_with_target", 0.0)
+    rem_bought = totals.get("removal_bought", 0.0)
+    if shops > 0 or rem_aff > 0:
+        rem_str = (
+            f"场均进店 {shops / n:.2f} 次；买得起且有目标时删牌率 {_pct(rem_bought / rem_aff)}（{int(rem_bought)}/{int(rem_aff)}）"
+            if (zh and rem_aff > 0)
+            else (
+                f"{shops / n:.2f} shops/run; removal buy rate {_pct(rem_bought / rem_aff)} ({int(rem_bought)}/{int(rem_aff)})"
+                if rem_aff > 0
+                else (f"场均进店 {shops / n:.2f} 次" if zh else f"{shops / n:.2f} shops/run")
+            )
+        )
+        rows.append(
+            PlaystyleMetricRow(
+                category="商店 / 删牌" if zh else "Shop / Removal",
+                metric="进店与删牌率" if zh else "Visits & Removal",
+                value=rem_str,
+            )
+        )
+
+    # Potions
+    pot_rooms = [(k.split(":", 1)[1], v) for k, v in totals.items() if k.startswith("potions_used:") and v > 0]
+    if pot_rooms or potions_end:
+        pot_rooms.sort(key=lambda x: (-x[1], x[0]))
+        p_bits = [f"{rm} {v / n:.2f}" for rm, v in pot_rooms[:4]]
+        if potions_end:
+            mean_end = sum(potions_end) / len(potions_end)
+            p_bits.append(f"终局剩余 {mean_end:.2f}" if zh else f"left at end {mean_end:.2f}")
+        rows.append(
+            PlaystyleMetricRow(
+                category="药水纪律" if zh else "Potions",
+                metric="场均使用 / 结余" if zh else "Used / Leftover",
+                value=" · ".join(p_bits),
+            )
+        )
+
+    # Boss-entry HP
+    if boss_hp_by_act:
+        hp_bits = [
+            (f"第{a}幕 {_pct(sum(vals) / len(vals))}" if zh else f"Act {a} {_pct(sum(vals) / len(vals))}")
+            for a, vals in sorted(boss_hp_by_act.items())
+            if vals
+        ]
+        if hp_bits:
+            rows.append(
+                PlaystyleMetricRow(
+                    category="血线控制" if zh else "HP Control",
+                    metric="进 Boss 房平均血量" if zh else "Boss-Entry Mean HP",
+                    value=" · ".join(hp_bits),
+                )
+            )
+    return rows
+
+
+def _is_basic_or_curse_card(card_norm: str, card_rarities: Mapping[str, str]) -> bool:
+    rar = (card_rarities.get(card_norm) or "").strip().lower()
+    if rar in ("basic", "curse", "status"):
+        return True
+    if card_norm.startswith(("STRIKE_", "DEFEND_", "ASCENDERS_BANE", "SLIMED", "WOUND", "BURN", "DAZED", "VOID")):
+        return True
+    return False
+
+
+def compute_deck_archetypes(
+    games: Sequence[Mapping[str, Any]],
+    card_rarities: Mapping[str, str],
+    *,
+    min_cooccur: int = 5,
+    top_n: int = 10,
+) -> list[DeckPairRow]:
+    """Compute most frequent non-basic card pairs in winning Act 3 door decks."""
+    win_decks: list[list[str]] = []
+    for g in games:
+        if not _is_win(g):
+            continue
+        deck = g.get("act3_door_deck")
+        if isinstance(deck, list) and deck:
+            uniq = sorted({_norm_name(c) for c in deck if c and not _is_basic_or_curse_card(_norm_name(c), card_rarities)})
+            if len(uniq) >= 2:
+                win_decks.append(uniq)
+    if not win_decks:
+        return []
+    n_win_decks = len(win_decks)
+    pair_cnt: dict[tuple[str, str], int] = defaultdict(int)
+    for uniq in win_decks:
+        for i in range(len(uniq)):
+            for j in range(i + 1, len(uniq)):
+                pair_cnt[(uniq[i], uniq[j])] += 1
+    rows = [
+        DeckPairRow(
+            card_a=a,
+            card_b=b,
+            cooccur_games=cnt,
+            win_deck_share=cnt / n_win_decks,
+        )
+        for (a, b), cnt in pair_cnt.items()
+        if cnt >= min_cooccur
+    ]
+    rows.sort(key=lambda r: (-r.cooccur_games, r.card_a, r.card_b))
+    return rows[:top_n]
 
 
 # =========================================================================== markdown rendering
@@ -933,6 +1272,38 @@ def render_markdown_report(
                 else f"_No cards met the Act 1 -> Act 3 surge criteria (`A1 & A3 offers >= {min_act_offered}`)._"
             )
 
+        # 2e. Lowest Pick Rate (AI-avoided / trap cards)
+        trap_min = max(min_offered, 20) if len(games) >= 50 else min_offered
+        traps = compute_lowest_pick_cards(games, c_rar, min_offered=trap_min, top_n=act_top_n)
+        if traps:
+            parts.append(
+                f"### 2e. 最低选取率 / AI 眼中的陷阱牌（Top {act_top_n}，最低出现={trap_min}）"
+                if zh
+                else f"### 2e. Lowest Pick Rate / AI-Avoided Cards (Top {act_top_n}, min offered={trap_min})"
+            )
+            trap_headers = (
+                ["卡牌", "稀有度", "选取 / 出现", "选取率", "选胜率", "跳胜率"]
+                if zh
+                else ["Card", "Rarity", "Picked / Offered", "Pick Rate", "Pick WR", "Skip WR"]
+            )
+            parts.append(
+                _md_table(
+                    trap_headers,
+                    [":---", ":---", "---:", "---:", "---:", "---:"],
+                    [
+                        [
+                            _disp_name(r.card, "card", z_map, lang),
+                            _disp_rarity(r.rarity, lang),
+                            f"{r.picked} / {r.offered}",
+                            _pct(r.pick_rate),
+                            _pct(r.pick_wr),
+                            _pct(r.skip_wr),
+                        ]
+                        for r in traps
+                    ],
+                )
+            )
+
     # 3. Relic & Ancient Choices
     parts.append("## 3. 遗物与古神赠礼" if zh else "## 3. Relic & Ancient Choices (遗物与古物)")
     ancient_by_act = compute_ancient_choices_by_act(games, r_rar, min_offered=1, top_n=act_top_n)
@@ -953,14 +1324,16 @@ def render_markdown_report(
             if zh
             else ["Relic / Gift", "Rarity", "Picked / Offered", "Pick Rate", "Pick WR", "Skip WR", "WR Lift"]
         )
+        act_sub = {1: "3a", 2: "3b", 3: "3c"}
         for act in (1, 2, 3):
             rows = ancient_by_act.get(act)
             if not rows:
                 continue
+            sec = act_sub[act]
             parts.append(
-                f"### 3a. 第{act}幕古神赠礼 / Boss 遗物三选一（Top {act_top_n}）"
+                f"### {sec}. 第{act}幕古神赠礼 / Boss 遗物三选一（Top {act_top_n}）"
                 if zh
-                else f"### 3a. Act {act} Ancient Gift / Boss Relic 3-Pick-1 (Top {act_top_n})"
+                else f"### {sec}. Act {act} Ancient Gift / Boss Relic 3-Pick-1 (Top {act_top_n})"
             )
             parts.append(
                 _md_table(
@@ -983,19 +1356,19 @@ def render_markdown_report(
 
         if gen_relics:
             gen_headers = (
-                ["遗物", "稀有度", "选取 / 出现", "选取率", "持有局数", "持有率", "持有胜率"]
+                ["遗物", "稀有度", "选取 / 出现", "选取率", "持有局数", "持有率", "持有胜率", "vs 基准"]
                 if zh
-                else ["Relic", "Rarity", "Picked / Offered", "Pick Rate", "Held Games", "Held %", "Held WR"]
+                else ["Relic", "Rarity", "Picked / Offered", "Pick Rate", "Held Games", "Held %", "Held WR", "vs Base"]
             )
             parts.append(
-                f"### 3b. 通用遗物选取 / 持有与胜率汇总（Top {top_n}）"
+                f"### 3d. 通用遗物选取 / 持有与胜率汇总（按持有局数 Top {top_n}）"
                 if zh
-                else f"### 3b. General Relic Pick / Held & Winrate Summary (Top {top_n})"
+                else f"### 3d. General Relic Pick / Held & Winrate Summary (Top {top_n} by Held Games)"
             )
             parts.append(
                 _md_table(
                     gen_headers,
-                    [":---", ":---", "---:", "---:", "---:", "---:", "---:"],
+                    [":---", ":---", "---:", "---:", "---:", "---:", "---:", "---:"],
                     [
                         [
                             _disp_name(r.relic, "relic", z_map, lang),
@@ -1005,11 +1378,93 @@ def render_markdown_report(
                             str(r.held_games),
                             _pct(r.held_rate),
                             _pct(r.held_wr),
+                            _pp(r.lift_vs_base_pp),
                         ]
                         for r in gen_relics
                     ],
                 )
             )
+
+    # 4. Loss Cause Anatomy (AI Killers)
+    loss_sum = compute_loss_causes(games, top_n=act_top_n)
+    if loss_sum is not None:
+        parts.append("## 4. 败局死因解剖（AI 杀手榜）" if zh else "## 4. Defeat Anatomy (Top AI Killers)")
+        act_bits = [
+            (f"第{a}幕 {cnt} 局 ({_pct(sh)})" if zh else f"Act {a}: {cnt} ({_pct(sh)})")
+            for a, cnt, sh in loss_sum.by_act
+        ]
+        room_bits = [f"{rm} {cnt} ({_pct(sh)})" for rm, cnt, sh in loss_sum.by_room]
+        summary_line = (
+            f"总败局 {loss_sum.total_losses} 局"
+            + (f" · 分幕分布：{' / '.join(act_bits)}" if act_bits else "")
+            + (f" · 房间类型：{' / '.join(room_bits)}" if room_bits else "")
+            if zh
+            else f"Total losses: {loss_sum.total_losses}"
+            + (f" · By Act: {' / '.join(act_bits)}" if act_bits else "")
+            + (f" · By Room: {' / '.join(room_bits)}" if room_bits else "")
+        )
+        parts.append(summary_line)
+        killer_headers = (
+            ["致死遭遇", "幕数", "房间类型", "败局数", "占总败局", "平均阵亡层数"]
+            if zh
+            else ["Killer Encounter", "Act", "Room", "Deaths", "Share of Losses", "Mean Floor"]
+        )
+        parts.append(
+            _md_table(
+                killer_headers,
+                [":---", ":---:", ":---", "---:", "---:", "---:"],
+                [
+                    [
+                        k.encounter,
+                        f"Act {k.act}" if k.act is not None else "—",
+                        k.room,
+                        str(k.deaths),
+                        _pct(k.loss_share),
+                        f"{k.mean_floor:.1f}",
+                    ]
+                    for k in loss_sum.killers
+                ],
+            )
+        )
+
+    # 5. Route, Campfire, Shop & Potion Discipline
+    disc_rows = compute_playstyle_discipline(games, lang=lang)
+    if disc_rows:
+        parts.append("## 5. 路线、篝火、商店与药水纪律" if zh else "## 5. Route, Campfire, Shop & Potion Discipline")
+        disc_headers = ["维度", "指标", "统计结果"] if zh else ["Category", "Metric", "Value"]
+        parts.append(
+            _md_table(
+                disc_headers,
+                [":---", ":---", ":---"],
+                [[r.category, r.metric, r.value] for r in disc_rows],
+            )
+        )
+
+    # 6. Core Winning Deck Card-Pair Skeletons
+    pair_min = 5 if len(games) >= 50 else 2
+    pair_rows = compute_deck_archetypes(games, c_rar, min_cooccur=pair_min, top_n=act_top_n)
+    if pair_rows:
+        parts.append("## 6. 核心牌共现骨架（通关牌组 Top 组合）" if zh else "## 6. Winning Deck Core Card Pairs")
+        pair_headers = (
+            ["核心牌 A", "核心牌 B", "共现通关局数", "占通关牌组比例"]
+            if zh
+            else ["Card A", "Card B", "Winning Runs Together", "Share of Win Decks"]
+        )
+        parts.append(
+            _md_table(
+                pair_headers,
+                [":---", ":---", "---:", "---:"],
+                [
+                    [
+                        _disp_name(r.card_a, "card", z_map, lang),
+                        _disp_name(r.card_b, "card", z_map, lang),
+                        str(r.cooccur_games),
+                        _pct(r.win_deck_share),
+                    ]
+                    for r in pair_rows
+                ],
+            )
+        )
 
     return "\n\n".join(parts) + "\n"
 
