@@ -1114,85 +1114,6 @@ def compute_deck_structure(
     return staples[:top_n], selected[:top_n]
 
 
-def _build_auto_profile(
-    *,
-    pick_rows: Sequence[CardPickRateRow],
-    workhorses: Sequence[CardActShiftRow],
-    scalers: Sequence[CardActShiftRow],
-    traps: Sequence[CardTrapRow],
-    loss_sum: LossSummary | None,
-    disc_rows: Sequence[PlaystyleMetricRow],
-    synergies: Sequence[DeckSynergyRow],
-    z_map: Mapping[str, Mapping[str, str]],
-    lang: str,
-) -> list[str]:
-    """Generate 4-6 concise, human-readable bullet points summarizing how the AI plays."""
-    zh = lang == "zh"
-    bullets: list[str] = []
-
-    high_picks = [r for r in pick_rows if r.pick_rate >= 0.50][:3]
-    if high_picks:
-        top_picks = "、".join(
-            f"**{_disp_name(r.card, 'card', z_map, lang)}**（{_pct(r.pick_rate, 0)}）"
-            for r in high_picks
-        ) if zh else ", ".join(
-            f"**{_disp_name(r.card, 'card', z_map, lang)}** ({_pct(r.pick_rate, 0)})"
-            for r in high_picks
-        )
-        bullets.append(
-            f"- **核心必抓牌**：高频出现且抓取率最高的牌是 {top_picks}。"
-            if zh else f"- **Core Auto-Picks**: Highest pick-rate staples are {top_picks}."
-        )
-
-    if workhorses or scalers:
-        w_str = ("、".join(f"**{_disp_name(r.card, 'card', z_map, lang)}**（1幕 {_pct(r.act1_rate, 0)}→3幕 {_pct(r.act3_rate, 0)}）" for r in workhorses[:2])
-                 if zh else ", ".join(f"**{_disp_name(r.card, 'card', z_map, lang)}** (A1 {_pct(r.act1_rate, 0)}→A3 {_pct(r.act3_rate, 0)})" for r in workhorses[:2]))
-        s_str = ("、".join(f"**{_disp_name(r.card, 'card', z_map, lang)}**（1幕 {_pct(r.act1_rate, 0)}→3幕 {_pct(r.act3_rate, 0)}）" for r in scalers[:2])
-                 if zh else ", ".join(f"**{_disp_name(r.card, 'card', z_map, lang)}** (A1 {_pct(r.act1_rate, 0)}→A3 {_pct(r.act3_rate, 0)})" for r in scalers[:2]))
-        if w_str and s_str:
-            bullets.append(
-                f"- **抓牌节奏**：第1幕靠 {w_str} 打工过渡，后期转向补 {s_str}。"
-                if zh else f"- **Draft Curve**: Act 1 leans on {w_str}, shifting late-game toward {s_str}."
-            )
-
-    true_traps = [r for r in traps if r.pick_rate <= 0.05][:3]
-    if true_traps:
-        t_str = ("、".join(f"**{_disp_name(r.card, 'card', z_map, lang)}**（{r.picked}/{r.offered}）" for r in true_traps)
-                 if zh else ", ".join(f"**{_disp_name(r.card, 'card', z_map, lang)}** ({r.picked}/{r.offered})" for r in true_traps))
-        bullets.append(
-            f"- **AI 坚决避坑**：几乎从不抓取的高频牌为 {t_str}。"
-            if zh else f"- **Avoided Traps**: Frequently offered cards almost never picked: {t_str}."
-        )
-
-    if synergies:
-        top_syn = synergies[0]
-        a_nm = _disp_name(top_syn.card_a, "card", z_map, lang)
-        b_nm = _disp_name(top_syn.card_b, "card", z_map, lang)
-        bullets.append(
-            f"- **最强流派绑定**：剔除万金油后，协同度最高的组合是 **{a_nm} + {b_nm}**（协同度 {top_syn.lift:.2f}×，共现 {top_syn.cooccur_games} 局通关）。"
-            if zh else f"- **Top Non-Staple Synergy**: **{a_nm} + {b_nm}** (Lift {top_syn.lift:.2f}x across {top_syn.cooccur_games} winning decks)."
-        )
-
-    camp = next((r.value for r in disc_rows if ("篝火" in r.category or "Campfire" in r.category)), None)
-    shop = next((r.value for r in disc_rows if ("商店" in r.category or "Shop" in r.category)), None)
-    if camp or shop:
-        bits = [x for x in (camp, shop) if x]
-        bullets.append(
-            f"- **运营纪律**：{'；'.join(bits)}。"
-            if zh else f"- **Macro Discipline**: {'; '.join(bits)}."
-        )
-
-    if loss_sum and loss_sum.killers:
-        k0 = loss_sum.killers[0]
-        enc_nm = _disp_encounter(k0.encounter, z_map, lang)
-        bullets.append(
-            f"- **最大绊脚石**：头号致死遭遇为 **{enc_nm}**（{k0.deaths} 局，占总败局 {_pct(k0.loss_share)}）。"
-            if zh else f"- **Primary Killer**: **{enc_nm}** ({k0.deaths} losses, {_pct(k0.loss_share)} of defeats)."
-        )
-
-    return bullets
-
-
 # =========================================================================== markdown rendering
 
 
@@ -1343,7 +1264,7 @@ def render_markdown_report(
         if meta_bits:
             parts.append(" · ".join(meta_bits))
 
-    # 1. Overview + Auto Playstyle Profile
+    # 1. Overview
     parts.append("## 1. 总体概览" if zh else "## 1. Overview")
     if ov_rows:
         ov_headers = (
@@ -1373,21 +1294,6 @@ def render_markdown_report(
         parts.append(ov_table)
     else:
         parts.append("_未找到已完成对局。_" if zh else "_No completed games found._")
-
-    profile_bullets = _build_auto_profile(
-        pick_rows=pick_rows,
-        workhorses=workhorses,
-        scalers=scalers,
-        traps=traps,
-        loss_sum=loss_sum,
-        disc_rows=disc_rows,
-        synergies=synergies,
-        z_map=z_map,
-        lang=lang,
-    )
-    if profile_bullets:
-        parts.append("### AI 打法画像（自动提炼）" if zh else "### AI Playstyle Profile (Auto-Summary)")
-        parts.append("\n".join(profile_bullets))
 
     # 2. Card Analysis
     parts.append("## 2. 卡牌分析" if zh else "## 2. Card Analysis")

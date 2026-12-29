@@ -157,9 +157,8 @@ class EvalReportV2Tests(unittest.TestCase):
         }
         md = er.render_markdown_report(games, card_rarities=rarities, relic_rarities=relic_rarities, lang="zh")
 
-        # Auto profile section must exist
-        self.assertIn("AI 打法画像", md)
         # Noise cards/relics must be filtered out under 500-game adaptive thresholds
+        self.assertNotIn("AI 打法画像", md)
         self.assertNotIn("RARE_NOISE_CARD", md)
         # WINMORE_NOISE (only 6 picked games) must be excluded from 2b Pick-vs-Skip Lift table
         sec_2b = md.split("### 2b.", 1)[1].split("### 2c.", 1)[0]
@@ -177,7 +176,7 @@ class EvalReportV2Tests(unittest.TestCase):
 
         # English render must also succeed cleanly
         md_en = er.render_markdown_report(games, card_rarities=rarities, relic_rarities=relic_rarities, lang="en")
-        self.assertIn("AI Playstyle Profile", md_en)
+        self.assertNotIn("AI Playstyle Profile", md_en)
         self.assertIn("6b.", md_en)
 
 
