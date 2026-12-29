@@ -5,6 +5,13 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.Loader;
 using System.Text.Json;
+using System.Threading.Tasks;
+using MegaCrit.Sts2.Core.CardSelection;
+using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Modding;
 using SpireHost.Patches;
 
@@ -19,6 +26,9 @@ namespace SpireHost.Boot;
 public static class ModBootstrap
 {
     public static readonly List<Assembly> LoadedModAssemblies = new List<Assembly>();
+
+    private static MethodInfo? _awakenedMarkAwakened;
+    private static MethodInfo? _awakenedOnAwaken;
 
     private static readonly string[] DefaultDownfallExtraDlls =
     {
@@ -318,6 +328,47 @@ public static class ModBootstrap
                 "NFireballEffect.Create constructs a Godot.Node2D VFX; skip headlessly (return null).");
         }
 
+        // Fix AwakenedCmd.Awaken headlessly: the original method returns early when NCombatRoom.Instance is null
+        // (skipping AwakenedHook.OnAwaken, so in-hand/spellbook spells fail to upgrade and DemonGlyph never fires).
+        Assembly? awakenedAsm = downfallAssemblies.FirstOrDefault(a => a.GetName().Name == "Awakened");
+        MethodInfo? awakenedAwaken = awakenedAsm?.GetType("Awakened.AwakenedCode.Core.AwakenedCmd")
+            ?.GetMethod("Awaken", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+        _awakenedMarkAwakened = awakenedAsm?.GetType("Awakened.AwakenedCode.Core.AwakenedModel")
+            ?.GetMethod("MarkAwakened", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+        _awakenedOnAwaken = awakenedAsm?.GetType("Awakened.AwakenedCode.Events.AwakenedHook")
+            ?.GetMethod("OnAwaken", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+        if (awakenedAwaken != null && _awakenedMarkAwakened != null && _awakenedOnAwaken != null)
+        {
+            PatchRegistry.Prefix("mod-awakened-headless-awaken", awakenedAwaken,
+                PatchRegistry.M(typeof(ModBootstrap), nameof(AwakenedAwakenHeadlessPrefix)),
+                PatchCategory.Plumbing,
+                "Headless AwakenedCmd.Awaken: skip NCombatRoom VFX lookup and invoke AwakenedHook.OnAwaken directly.");
+        }
+
+        // Bridge DownfallCardSelectionCmd.MulitPileSelect (used by Awakened MiddenHeap and Automaton) to vanilla
+        // CardSelectCmd.FromSimpleGrid headlessly so TestMode does not silently return an empty selection.
+        Type? downfallSelCmd = downfallAsm.GetType("Downfall.DownfallCode.Commands.DownfallCardSelectionCmd");
+        MethodInfo? multiPileSelect = downfallSelCmd
+            ?.GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+            .FirstOrDefault(m =>
+            {
+                if (m.Name != "MulitPileSelect") return false;
+                ParameterInfo[] ps = m.GetParameters();
+                return ps.Length == 5
+                    && ps[0].ParameterType == typeof(PlayerChoiceContext)
+                    && ps[1].ParameterType == typeof(Player)
+                    && ps[2].ParameterType == typeof(CardSelectorPrefs)
+                    && ps[3].ParameterType == typeof(Func<CardModel, bool>)
+                    && ps[4].ParameterType == typeof(PileType[]);
+            });
+        if (multiPileSelect != null)
+        {
+            PatchRegistry.Prefix("mod-downfall-headless-multipile-select", multiPileSelect,
+                PatchRegistry.M(typeof(ModBootstrap), nameof(MulitPileSelectHeadlessPrefix)),
+                PatchCategory.Plumbing,
+                "Headless DownfallCardSelectionCmd.MulitPileSelect: route multi-pile candidates through CardSelectCmd.FromSimpleGrid.");
+        }
+
         foreach (Assembly subAsm in downfallAssemblies)
         {
             string? subName = subAsm.GetName().Name;
@@ -379,6 +430,82 @@ public static class ModBootstrap
     private static bool ReturnTruePrefix(ref bool __result)
     {
         __result = true;
+        return false;
+    }
+
+    private static bool AwakenedAwakenHeadlessPrefix(Player player, PlayerChoiceContext ctx, ref Task __result)
+    {
+        __result = RunHeadlessAwakenAsync(player, ctx);
+        return false;
+    }
+
+    private static async Task RunHeadlessAwakenAsync(Player player, PlayerChoiceContext ctx)
+    {
+        if (player == null || _awakenedMarkAwakened == null || _awakenedOnAwaken == null)
+        {
+            return;
+        }
+        bool marked = (bool)(_awakenedMarkAwakened.Invoke(null, new object[] { player }) ?? false);
+        if (!marked)
+        {
+            return;
+        }
+        var cs = player.Creature?.CombatState;
+        if (cs == null)
+        {
+            return;
+        }
+        Task? hookTask = _awakenedOnAwaken.Invoke(null, new object[] { cs, ctx, player }) as Task;
+        if (hookTask != null)
+        {
+            await hookTask;
+        }
+    }
+
+    private static bool MulitPileSelectHeadlessPrefix(
+        object[] __args,
+        ref Task<IEnumerable<CardModel>> __result)
+    {
+        if (__args == null || __args.Length < 5)
+        {
+            return true;
+        }
+        var ctx = __args[0] as PlayerChoiceContext;
+        var player = __args[1] as Player;
+        if (ctx == null || player == null || __args[2] is not CardSelectorPrefs prefs)
+        {
+            return true;
+        }
+        var filter = __args[3] as Func<CardModel, bool>;
+        var piles = __args[4] as PileType[];
+        if (piles == null || piles.Length == 0)
+        {
+            __result = Task.FromResult<IEnumerable<CardModel>>(Array.Empty<CardModel>());
+            return false;
+        }
+        var candidates = new List<CardModel>();
+        var seen = new HashSet<CardModel>(ReferenceEqualityComparer.Instance);
+        foreach (PileType pileType in piles)
+        {
+            CardPile? pile = CardPile.Get(pileType, player);
+            if (pile == null)
+            {
+                continue;
+            }
+            foreach (CardModel card in pile.Cards)
+            {
+                if ((filter == null || filter(card)) && seen.Add(card))
+                {
+                    candidates.Add(card);
+                }
+            }
+        }
+        if (candidates.Count == 0)
+        {
+            __result = Task.FromResult<IEnumerable<CardModel>>(Array.Empty<CardModel>());
+            return false;
+        }
+        __result = CardSelectCmd.FromSimpleGrid(ctx, candidates, player, prefs);
         return false;
     }
 

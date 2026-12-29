@@ -12,7 +12,7 @@
 
 哪怕你不打算自己训练模型，也可以直接：
 * 下载 Release 里的伴生 Mod 与 `.pt` 权重，在游戏里看看 AI 会怎么打 Downfall 角色；
-* 观察 AI 在完全没有人类规则干预下自己摸索出的选牌偏好、路线纪律与卡组厚度（例如 182M 样本的史莱姆老大 AI 在 A10 500 局贪心评测已达 **60.8%** 胜率，257M 样本的隐士 AI 在 A10 500 局贪心评测达 **25.8%**、A5 达 **91.8%**）。
+* 观察 AI 在完全没有人类规则干预下自己摸索出的选牌偏好、路线纪律与卡组厚度（例如 182M 样本的史莱姆老大 AI 在 A10 500 局贪心评测已达 **60.8%** 胜率，205M 样本的觉醒者 AI 达 **35.4%**，257M 样本的隐士 AI 达 **25.8%**、A5 达 **91.8%**）。
 
 ## 模型能力一览（多角色矩阵）
 
@@ -21,13 +21,15 @@
 | 角色 | 角色 ID | 模型规模 | 训练样本量 | 评估基准胜率 | 当前状态 | 权重下载 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **隐士（Hermit）** | `HERMIT-HERMIT` | 4M EMA | 257M（`v7806`，甜点版） | A10 贪心 **25.8%**（129/500，95% CI `[22.2%, 29.8%]`，均层 43.1，三幕门 72.6%；A5 500 局 **91.8%**）· [详细报告](docs/reports/hermit/v7806-a10-500g.md) | 可用 | [Releases](https://github.com/liangerrong/SpireAdvisorDownfall/releases) |
-| **觉醒者（Awakened）** | `AWAKENED-AWAKENED` | — | — | — | 待认领 / 欢迎 PR | — |
+| **觉醒者（Awakened）** | `AWAKENED-AWAKENED` | 4M EMA | 205M（`v6230`，甜点版） | A10 贪心 **35.4%**（177/500，95% CI `[31.3%, 39.7%]`，均层 43.2，三幕门 71.4%）· [详细报告](docs/reports/awakened/v6230-a10-500g.md) | 可用 | [Releases](https://github.com/liangerrong/SpireAdvisorDownfall/releases) |
 | **六火亡魂（Hexaghost）** | `HEXAGHOST-HEXAGHOST` | — | — | — | 待认领 / 欢迎 PR | — |
 | **守护者（Guardian）** | `GUARDIAN-GUARDIAN` | — | — | — | 待认领 / 欢迎 PR | — |
 | **铜制机械人（Automaton）** | `AUTOMATON-AUTOMATON` | — | — | — | 待认领 / 欢迎 PR | — |
 | **第一勇士（Champ）** | `CHAMP-CHAMP` | — | — | — | 待认领 / 欢迎 PR | — |
 | **异蛇（Snecko）** | `SNECKO-SNECKO` | — | — | — | 待认领 / 欢迎 PR | — |
 | **史莱姆老大（Slime Boss）** | `SLIMEBOSS-SLIME_BOSS` | 4M EMA | 182M（`v5546`，甜点版） | A10 贪心 **60.8%**（304/500，95% CI `[56.5%, 65.0%]`，均层 46.0，三幕门 88.2%；A8 500 局 **96.6%**）· [详细报告](docs/reports/slimeboss/v5546-a10-500g.md) | 可用 | [Releases](https://github.com/liangerrong/SpireAdvisorDownfall/releases) |
+
+> **觉醒者实战说明**：当前 4M 权重采用零新增特征迁移，不观测法术书下一张法术（`NextSpell`）与觉醒进度槽（`AwakenMeter`）；游戏内「废料堆（Midden Heap）」多牌堆选择弹窗需玩家手动点选。
 
 ### 为什么需要专属 RL 训练？（零样本迁移盲测 vs 训练后）
 
