@@ -54,6 +54,35 @@ class OverviewRow:
 
 
 @dataclass(frozen=True)
+class ReportThresholds:
+    """Sample-size thresholds scaled automatically with total games and winning decks."""
+    min_picked_lift: int
+    min_skipped_lift: int
+    min_offered_pick: int
+    min_act_offered: int
+    min_offered_trap: int
+    min_ancient_offered: int
+    min_relic_held: int
+    min_pair_cooccur: int
+
+
+def compute_adaptive_thresholds(n_games: int, n_win_decks: int = 0) -> ReportThresholds:
+    """Couple all table sample-size floors to the evaluation game count and winning-deck count."""
+    n = max(1, int(n_games))
+    w = max(0, int(n_win_decks))
+    return ReportThresholds(
+        min_picked_lift=max(5, round(n * 0.06)),
+        min_skipped_lift=max(5, round(n * 0.06)),
+        min_offered_pick=max(8, round(n * 0.10)),
+        min_act_offered=max(3, round(n * 0.04)),
+        min_offered_trap=max(10, round(n * 0.10)),
+        min_ancient_offered=max(3, round(n * 0.02)),
+        min_relic_held=max(5, round(n * 0.04)),
+        min_pair_cooccur=max(3, round(w * 0.08)),
+    )
+
+
+@dataclass(frozen=True)
 class CardLiftRow:
     card: str
     rarity: str
@@ -63,6 +92,7 @@ class CardLiftRow:
     picked_games: int
     skipped_games: int
     picked_offers: int
+    pick_rate: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -149,11 +179,23 @@ class PlaystyleMetricRow:
 
 
 @dataclass(frozen=True)
-class DeckPairRow:
+class DeckStapleRow:
+    card: str
+    rarity: str
+    win_decks: int
+    win_share: float
+    loss_share: float | None
+
+
+@dataclass(frozen=True)
+class DeckSynergyRow:
     card_a: str
     card_b: str
     cooccur_games: int
     win_deck_share: float
+    lift: float
+    p_b_given_a: float
+    p_a_given_b: float
 
 
 # =========================================================================== helpers
@@ -412,6 +454,7 @@ def compute_card_lift(
                 picked_games=pg,
                 skipped_games=sg,
                 picked_offers=pick_offers[card],
+                pick_rate=pg / (pg + sg),
             )
         )
     rows.sort(key=lambda r: (-r.lift_pp, -r.picked_games, r.card))
@@ -665,7 +708,7 @@ def compute_general_relics(
     games: Sequence[Mapping[str, Any]],
     relic_rarities: Mapping[str, str],
     *,
-    min_offered: int = 1,
+    min_held: int = 5,
     top_n: int | None = None,
 ) -> list[GeneralRelicRow]:
     """Compute general relic pick / held & winrate summary across all sources."""
@@ -692,14 +735,14 @@ def compute_general_relics(
                 if win:
                     held_wins[r] += 1
 
-    all_relics = set(offered) | set(held_games)
+    all_relics = set(held_games)
     total_wins = sum(1 for g in games if _is_win(g))
     base_wr = (total_wins / n_games) if n_games > 0 else 0.0
     rows: list[GeneralRelicRow] = []
     for relic in all_relics:
         off_cnt = offered[relic]
         hg = held_games[relic]
-        if off_cnt < min_offered and hg < min_offered:
+        if hg < min_held:
             continue
         p_cnt = picked[relic]
         h_wr = (held_wins[relic] / hg) if hg > 0 else None
@@ -986,43 +1029,168 @@ def _is_basic_or_curse_card(card_norm: str, card_rarities: Mapping[str, str]) ->
     return False
 
 
-def compute_deck_archetypes(
+def compute_deck_structure(
     games: Sequence[Mapping[str, Any]],
     card_rarities: Mapping[str, str],
     *,
     min_cooccur: int = 5,
+    max_staple_share: float = 0.75,
+    min_lift: float = 1.15,
     top_n: int = 10,
-) -> list[DeckPairRow]:
-    """Compute most frequent non-basic card pairs in winning Act 3 door decks."""
+) -> tuple[list[DeckStapleRow], list[DeckSynergyRow]]:
+    """Split winning Act 3 door decks into (1) staple cards and (2) high-Lift non-staple synergy pairs."""
     win_decks: list[list[str]] = []
+    loss_decks: list[list[str]] = []
     for g in games:
-        if not _is_win(g):
-            continue
         deck = g.get("act3_door_deck")
-        if isinstance(deck, list) and deck:
-            uniq = sorted({_norm_name(c) for c in deck if c and not _is_basic_or_curse_card(_norm_name(c), card_rarities)})
-            if len(uniq) >= 2:
-                win_decks.append(uniq)
+        if not isinstance(deck, list) or not deck:
+            continue
+        uniq = sorted({_norm_name(c) for c in deck if c and not _is_basic_or_curse_card(_norm_name(c), card_rarities)})
+        if not uniq:
+            continue
+        if _is_win(g):
+            win_decks.append(uniq)
+        else:
+            loss_decks.append(uniq)
+
     if not win_decks:
-        return []
-    n_win_decks = len(win_decks)
+        return [], []
+
+    n_win = len(win_decks)
+    n_loss = len(loss_decks)
+    win_card_cnt: dict[str, int] = defaultdict(int)
+    loss_card_cnt: dict[str, int] = defaultdict(int)
+    for uniq in win_decks:
+        for c in uniq:
+            win_card_cnt[c] += 1
+    for uniq in loss_decks:
+        for c in uniq:
+            loss_card_cnt[c] += 1
+
+    staples = [
+        DeckStapleRow(
+            card=c,
+            rarity=card_rarities.get(c, "—"),
+            win_decks=cnt,
+            win_share=cnt / n_win,
+            loss_share=(loss_card_cnt[c] / n_loss) if n_loss > 0 else None,
+        )
+        for c, cnt in win_card_cnt.items()
+    ]
+    staples.sort(key=lambda r: (-r.win_decks, r.card))
+
+    # Exclude ubiquitous staple cards (> max_staple_share) before computing synergy Lift.
+    eligible_cards = {c for c, cnt in win_card_cnt.items() if (cnt / n_win) <= max_staple_share}
     pair_cnt: dict[tuple[str, str], int] = defaultdict(int)
     for uniq in win_decks:
-        for i in range(len(uniq)):
-            for j in range(i + 1, len(uniq)):
-                pair_cnt[(uniq[i], uniq[j])] += 1
-    rows = [
-        DeckPairRow(
-            card_a=a,
-            card_b=b,
-            cooccur_games=cnt,
-            win_deck_share=cnt / n_win_decks,
+        filt = [c for c in uniq if c in eligible_cards]
+        for i in range(len(filt)):
+            for j in range(i + 1, len(filt)):
+                pair_cnt[(filt[i], filt[j])] += 1
+
+    all_synergies: list[DeckSynergyRow] = []
+    for (a, b), cnt in pair_cnt.items():
+        if cnt < min_cooccur:
+            continue
+        p_a = win_card_cnt[a] / n_win
+        p_b = win_card_cnt[b] / n_win
+        p_ab = cnt / n_win
+        lift = p_ab / (p_a * p_b) if (p_a > 0 and p_b > 0) else 0.0
+        all_synergies.append(
+            DeckSynergyRow(
+                card_a=a,
+                card_b=b,
+                cooccur_games=cnt,
+                win_deck_share=p_ab,
+                lift=lift,
+                p_b_given_a=cnt / win_card_cnt[a],
+                p_a_given_b=cnt / win_card_cnt[b],
+            )
         )
-        for (a, b), cnt in pair_cnt.items()
-        if cnt >= min_cooccur
-    ]
-    rows.sort(key=lambda r: (-r.cooccur_games, r.card_a, r.card_b))
-    return rows[:top_n]
+
+    strong = [r for r in all_synergies if r.lift >= min_lift]
+    selected = strong if strong else [r for r in all_synergies if r.lift > 1.0]
+    selected.sort(key=lambda r: (-r.lift, -r.cooccur_games, r.card_a, r.card_b))
+    return staples[:top_n], selected[:top_n]
+
+
+def _build_auto_profile(
+    *,
+    pick_rows: Sequence[CardPickRateRow],
+    workhorses: Sequence[CardActShiftRow],
+    scalers: Sequence[CardActShiftRow],
+    traps: Sequence[CardTrapRow],
+    loss_sum: LossSummary | None,
+    disc_rows: Sequence[PlaystyleMetricRow],
+    synergies: Sequence[DeckSynergyRow],
+    z_map: Mapping[str, Mapping[str, str]],
+    lang: str,
+) -> list[str]:
+    """Generate 4-6 concise, human-readable bullet points summarizing how the AI plays."""
+    zh = lang == "zh"
+    bullets: list[str] = []
+
+    high_picks = [r for r in pick_rows if r.pick_rate >= 0.50][:3]
+    if high_picks:
+        top_picks = "、".join(
+            f"**{_disp_name(r.card, 'card', z_map, lang)}**（{_pct(r.pick_rate, 0)}）"
+            for r in high_picks
+        ) if zh else ", ".join(
+            f"**{_disp_name(r.card, 'card', z_map, lang)}** ({_pct(r.pick_rate, 0)})"
+            for r in high_picks
+        )
+        bullets.append(
+            f"- **核心必抓牌**：高频出现且抓取率最高的牌是 {top_picks}。"
+            if zh else f"- **Core Auto-Picks**: Highest pick-rate staples are {top_picks}."
+        )
+
+    if workhorses or scalers:
+        w_str = ("、".join(f"**{_disp_name(r.card, 'card', z_map, lang)}**（1幕 {_pct(r.act1_rate, 0)}→3幕 {_pct(r.act3_rate, 0)}）" for r in workhorses[:2])
+                 if zh else ", ".join(f"**{_disp_name(r.card, 'card', z_map, lang)}** (A1 {_pct(r.act1_rate, 0)}→A3 {_pct(r.act3_rate, 0)})" for r in workhorses[:2]))
+        s_str = ("、".join(f"**{_disp_name(r.card, 'card', z_map, lang)}**（1幕 {_pct(r.act1_rate, 0)}→3幕 {_pct(r.act3_rate, 0)}）" for r in scalers[:2])
+                 if zh else ", ".join(f"**{_disp_name(r.card, 'card', z_map, lang)}** (A1 {_pct(r.act1_rate, 0)}→A3 {_pct(r.act3_rate, 0)})" for r in scalers[:2]))
+        if w_str and s_str:
+            bullets.append(
+                f"- **抓牌节奏**：第1幕靠 {w_str} 打工过渡，后期转向补 {s_str}。"
+                if zh else f"- **Draft Curve**: Act 1 leans on {w_str}, shifting late-game toward {s_str}."
+            )
+
+    true_traps = [r for r in traps if r.pick_rate <= 0.05][:3]
+    if true_traps:
+        t_str = ("、".join(f"**{_disp_name(r.card, 'card', z_map, lang)}**（{r.picked}/{r.offered}）" for r in true_traps)
+                 if zh else ", ".join(f"**{_disp_name(r.card, 'card', z_map, lang)}** ({r.picked}/{r.offered})" for r in true_traps))
+        bullets.append(
+            f"- **AI 坚决避坑**：几乎从不抓取的高频牌为 {t_str}。"
+            if zh else f"- **Avoided Traps**: Frequently offered cards almost never picked: {t_str}."
+        )
+
+    if synergies:
+        top_syn = synergies[0]
+        a_nm = _disp_name(top_syn.card_a, "card", z_map, lang)
+        b_nm = _disp_name(top_syn.card_b, "card", z_map, lang)
+        bullets.append(
+            f"- **最强流派绑定**：剔除万金油后，协同度最高的组合是 **{a_nm} + {b_nm}**（协同度 {top_syn.lift:.2f}×，共现 {top_syn.cooccur_games} 局通关）。"
+            if zh else f"- **Top Non-Staple Synergy**: **{a_nm} + {b_nm}** (Lift {top_syn.lift:.2f}x across {top_syn.cooccur_games} winning decks)."
+        )
+
+    camp = next((r.value for r in disc_rows if ("篝火" in r.category or "Campfire" in r.category)), None)
+    shop = next((r.value for r in disc_rows if ("商店" in r.category or "Shop" in r.category)), None)
+    if camp or shop:
+        bits = [x for x in (camp, shop) if x]
+        bullets.append(
+            f"- **运营纪律**：{'；'.join(bits)}。"
+            if zh else f"- **Macro Discipline**: {'; '.join(bits)}."
+        )
+
+    if loss_sum and loss_sum.killers:
+        k0 = loss_sum.killers[0]
+        enc_nm = _disp_encounter(k0.encounter, z_map, lang)
+        bullets.append(
+            f"- **最大绊脚石**：头号致死遭遇为 **{enc_nm}**（{k0.deaths} 局，占总败局 {_pct(k0.loss_share)}）。"
+            if zh else f"- **Primary Killer**: **{enc_nm}** ({k0.deaths} losses, {_pct(k0.loss_share)} of defeats)."
+        )
+
+    return bullets
 
 
 # =========================================================================== markdown rendering
@@ -1103,19 +1271,55 @@ def render_markdown_report(
     lang: str = "zh",
     top_n: int = 15,
     act_top_n: int = 10,
-    min_picked: int = 5,
-    min_skipped: int = 5,
-    min_offered: int = 5,
-    min_act_offered: int = 3,
+    min_picked: int | None = None,
+    min_skipped: int | None = None,
+    min_offered: int | None = None,
+    min_act_offered: int | None = None,
     title: str | None = None,
 ) -> str:
-    """Render all evaluation tables as clean plain GitHub-Flavored Markdown."""
+    """Render all evaluation tables as clean plain GitHub-Flavored Markdown with adaptive thresholds."""
     assert lang in ("zh", "en"), f"unsupported lang {lang!r}"
     zh = lang == "zh"
     c_rar = card_rarities or {}
     r_rar = relic_rarities or {}
     z_map = zh_names or {}
     resolved_title = title if title is not None else ("SpireNet 评估报告" if zh else "SpireNet Evaluation Report")
+
+    n_win_decks = sum(1 for g in games if _is_win(g) and isinstance(g.get("act3_door_deck"), list) and g.get("act3_door_deck"))
+    thr = compute_adaptive_thresholds(len(games), n_win_decks)
+    eff_min_picked = thr.min_picked_lift if min_picked is None else min_picked
+    eff_min_skipped = thr.min_skipped_lift if min_skipped is None else min_skipped
+    eff_min_offered = thr.min_offered_pick if min_offered is None else min_offered
+    eff_min_act = thr.min_act_offered if min_act_offered is None else min_act_offered
+    eff_min_trap = thr.min_offered_trap if min_offered is None else max(min_offered, thr.min_offered_trap)
+
+    # Precompute all sections so the top-level AI Playstyle Profile can summarize them cleanly.
+    ov_rows = compute_overview(games)
+    has_offers = any(bool(g.get("card_reward_offers")) for g in games)
+    pick_rows, held_label = (
+        compute_card_pick_rates(games, c_rar, min_offered=eff_min_offered, top_n=top_n)
+        if has_offers else ([], "Act 3 Door %")
+    )
+    lift_rows = (
+        compute_card_lift(games, c_rar, min_picked=eff_min_picked, min_skipped=eff_min_skipped, top_n=top_n)
+        if has_offers else []
+    )
+    workhorses, scalers = (
+        compute_act_shift_cards(games, c_rar, min_act_offered=eff_min_act, top_n=act_top_n)
+        if has_offers else ([], [])
+    )
+    traps = (
+        compute_lowest_pick_cards(games, c_rar, min_offered=eff_min_trap, top_n=act_top_n)
+        if has_offers else []
+    )
+    ancient_by_act = compute_ancient_choices_by_act(games, r_rar, min_offered=thr.min_ancient_offered, top_n=act_top_n)
+    gen_relics = compute_general_relics(games, r_rar, min_held=thr.min_relic_held, top_n=top_n)
+    loss_sum = compute_loss_causes(games, top_n=act_top_n)
+    disc_rows = compute_playstyle_discipline(games, lang=lang)
+    staples, synergies = compute_deck_structure(
+        games, c_rar, min_cooccur=thr.min_pair_cooccur, max_staple_share=0.75, min_lift=1.15, top_n=act_top_n
+    )
+
     parts: list[str] = [f"# {resolved_title}"]
 
     if summary:
@@ -1139,9 +1343,8 @@ def render_markdown_report(
         if meta_bits:
             parts.append(" · ".join(meta_bits))
 
-    # 1. Overview
+    # 1. Overview + Auto Playstyle Profile
     parts.append("## 1. 总体概览" if zh else "## 1. Overview")
-    ov_rows = compute_overview(games)
     if ov_rows:
         ov_headers = (
             ["角色", "进阶", "局数", "胜场", "胜率", "95% 置信区间", "平均层数", "最高层数", "平均牌组", "三幕门到达"]
@@ -1171,9 +1374,23 @@ def render_markdown_report(
     else:
         parts.append("_未找到已完成对局。_" if zh else "_No completed games found._")
 
+    profile_bullets = _build_auto_profile(
+        pick_rows=pick_rows,
+        workhorses=workhorses,
+        scalers=scalers,
+        traps=traps,
+        loss_sum=loss_sum,
+        disc_rows=disc_rows,
+        synergies=synergies,
+        z_map=z_map,
+        lang=lang,
+    )
+    if profile_bullets:
+        parts.append("### AI 打法画像（自动提炼）" if zh else "### AI Playstyle Profile (Auto-Summary)")
+        parts.append("\n".join(profile_bullets))
+
     # 2. Card Analysis
     parts.append("## 2. 卡牌分析" if zh else "## 2. Card Analysis")
-    has_offers = any(bool(g.get("card_reward_offers")) for g in games)
     if not has_offers:
         parts.append(
             "_`games.jsonl` 中未找到 `card_reward_offers` 记录。_"
@@ -1181,53 +1398,12 @@ def render_markdown_report(
             else "_No `card_reward_offers` records found in `games.jsonl`._"
         )
     else:
-        # 2a. Pick-vs-Skip Lift
-        parts.append(
-            f"### 2a. 选牌 vs 跳牌胜率差（Top {top_n}，最低选局={min_picked}，最低跳局={min_skipped}）"
-            if zh
-            else f"### 2a. Pick-vs-Skip Winrate Lift (Top {top_n}, min picked={min_picked}, min skipped={min_skipped})"
-        )
-        lift_rows = compute_card_lift(
-            games, c_rar, min_picked=min_picked, min_skipped=min_skipped, top_n=top_n
-        )
-        if lift_rows:
-            lift_headers = (
-                ["卡牌", "稀有度", "选胜率", "跳胜率", "胜率差", "选局数", "跳局数"]
-                if zh
-                else ["Card", "Rarity", "Pick WR", "Skip WR", "Lift (pp)", "Picked Games", "Skipped Games"]
-            )
-            parts.append(
-                _md_table(
-                    lift_headers,
-                    [":---", ":---", "---:", "---:", "---:", "---:", "---:"],
-                    [
-                        [
-                            _disp_name(r.card, "card", z_map, lang),
-                            _disp_rarity(r.rarity, lang),
-                            _pct(r.pick_wr),
-                            _pct(r.skip_wr),
-                            _pp(r.lift_pp),
-                            str(r.picked_games),
-                            str(r.skipped_games),
-                        ]
-                        for r in lift_rows
-                    ],
-                )
-            )
-        else:
-            parts.append(
-                f"_没有卡牌满足阈值（`选局数 >= {min_picked}` 且 `跳局数 >= {min_skipped}`）。_"
-                if zh
-                else f"_No cards met the threshold (`picked_games >= {min_picked}` and `skipped_games >= {min_skipped}`)._"
-            )
-
-        # 2b. Highest Pick Rate
-        pick_rows, held_label = compute_card_pick_rates(games, c_rar, min_offered=min_offered, top_n=top_n)
+        # 2a. Highest Pick Rate (Core auto-picks first)
         disp_held_label = _HELD_LABEL_ZH.get(held_label, held_label) if zh else held_label
         parts.append(
-            f"### 2b. 最高选取率（Top {top_n}，最低出现={min_offered}）"
+            f"### 2a. 核心必抓牌（最高选取率 Top {top_n}，最低出现={eff_min_offered}）"
             if zh
-            else f"### 2b. Highest Pick Rate (Top {top_n}, min offered={min_offered})"
+            else f"### 2a. Core Auto-Picks (Highest Pick Rate Top {top_n}, min offered={eff_min_offered})"
         )
         if pick_rows:
             pick_headers = (
@@ -1253,22 +1429,63 @@ def render_markdown_report(
             )
         else:
             parts.append(
-                f"_没有卡牌满足阈值（`出现次数 >= {min_offered}`）。_"
+                f"_没有卡牌满足阈值（`出现次数 >= {eff_min_offered}`）。_"
                 if zh
-                else f"_No cards met the threshold (`offered >= {min_offered}`)._"
+                else f"_No cards met the threshold (`offered >= {eff_min_offered}`)._"
             )
 
-        # 2c. Act 1 Workhorse & Late-Game Scaling
-        workhorses, scalers = compute_act_shift_cards(games, c_rar, min_act_offered=min_act_offered, top_n=act_top_n)
+        # 2b. Pick-vs-Skip Lift (with pick_rate context and adaptive floor)
+        parts.append(
+            f"### 2b. 选牌 vs 跳牌胜率差（Top {top_n}，最低选局={eff_min_picked}，最低跳局={eff_min_skipped}）"
+            if zh
+            else f"### 2b. Pick-vs-Skip Winrate Lift (Top {top_n}, min picked={eff_min_picked}, min skipped={eff_min_skipped})"
+        )
+        parts.append(
+            "_提示：低选取率却高胜率差，常代表「卡组成型时锦上添花」而非无脑必抓，请结合选取率阅读。_"
+            if zh
+            else "_Note: Low pick rate with high winrate lift often indicates a situational/win-more pick rather than an unconditional staple._"
+        )
+        if lift_rows:
+            lift_headers = (
+                ["卡牌", "稀有度", "选取率", "选胜率", "跳胜率", "胜率差", "选局 / 跳局"]
+                if zh
+                else ["Card", "Rarity", "Pick %", "Pick WR", "Skip WR", "Lift (pp)", "Picked / Skipped"]
+            )
+            parts.append(
+                _md_table(
+                    lift_headers,
+                    [":---", ":---", "---:", "---:", "---:", "---:", "---:"],
+                    [
+                        [
+                            _disp_name(r.card, "card", z_map, lang),
+                            _disp_rarity(r.rarity, lang),
+                            _pct(r.pick_rate),
+                            _pct(r.pick_wr),
+                            _pct(r.skip_wr),
+                            _pp(r.lift_pp),
+                            f"{r.picked_games} / {r.skipped_games}",
+                        ]
+                        for r in lift_rows
+                    ],
+                )
+            )
+        else:
+            parts.append(
+                f"_没有卡牌满足阈值（`选局数 >= {eff_min_picked}` 且 `跳局数 >= {eff_min_skipped}`）。_"
+                if zh
+                else f"_No cards met the threshold (`picked_games >= {eff_min_picked}` and `skipped_games >= {eff_min_skipped}`)._"
+            )
+
+        # 2c. Act 1 Workhorse & 2d. Late-Game Scaling
         shift_headers = (
             ["卡牌", "稀有度", "第1幕", "第2幕", "第3幕", "差值 (3-1)", "1幕 / 3幕出现"]
             if zh
             else ["Card", "Rarity", "Act 1 %", "Act 2 %", "Act 3 %", "Delta (A3-A1)", "A1 / A3 Offers"]
         )
         parts.append(
-            f"### 2c. 第1幕打工牌（前期高选 → 第3幕骤降，Top {act_top_n}，1/3幕最低出现={min_act_offered}）"
+            f"### 2c. 第1幕打工牌（前期高选 → 第3幕骤降，Top {act_top_n}，1/3幕最低出现={eff_min_act}）"
             if zh
-            else f"### 2c. Act 1 Workhorse Cards (Early Pick -> Act 3 Drop, Top {act_top_n}, min A1 & A3 offers={min_act_offered})"
+            else f"### 2c. Act 1 Workhorse Cards (Early Pick -> Act 3 Drop, Top {act_top_n}, min A1 & A3 offers={eff_min_act})"
         )
         if workhorses:
             parts.append(
@@ -1291,15 +1508,15 @@ def render_markdown_report(
             )
         else:
             parts.append(
-                f"_没有卡牌满足第1幕 → 第3幕骤降条件（1/3幕出现次数 >= {min_act_offered}）。_"
+                f"_没有卡牌满足第1幕 → 第3幕骤降条件（1/3幕出现次数 >= {eff_min_act}）。_"
                 if zh
-                else f"_No cards met the Act 1 -> Act 3 drop criteria (`A1 & A3 offers >= {min_act_offered}`)._"
+                else f"_No cards met the Act 1 -> Act 3 drop criteria (`A1 & A3 offers >= {eff_min_act}`)._"
             )
 
         parts.append(
-            f"### 2d. 后期成长牌（第1幕 → 第3幕选取飙升，Top {act_top_n}，1/3幕最低出现={min_act_offered}）"
+            f"### 2d. 后期成长牌（第1幕 → 第3幕选取飙升，Top {act_top_n}，1/3幕最低出现={eff_min_act}）"
             if zh
-            else f"### 2d. Late-Game Scaling Cards (Act 1 -> Act 3 Surge, Top {act_top_n}, min A1 & A3 offers={min_act_offered})"
+            else f"### 2d. Late-Game Scaling Cards (Act 1 -> Act 3 Surge, Top {act_top_n}, min A1 & A3 offers={eff_min_act})"
         )
         if scalers:
             parts.append(
@@ -1322,19 +1539,17 @@ def render_markdown_report(
             )
         else:
             parts.append(
-                f"_没有卡牌满足第1幕 → 第3幕飙升条件（1/3幕出现次数 >= {min_act_offered}）。_"
+                f"_没有卡牌满足第1幕 → 第3幕飙升条件（1/3幕出现次数 >= {eff_min_act}）。_"
                 if zh
-                else f"_No cards met the Act 1 -> Act 3 surge criteria (`A1 & A3 offers >= {min_act_offered}`)._"
+                else f"_No cards met the Act 1 -> Act 3 surge criteria (`A1 & A3 offers >= {eff_min_act}`)._"
             )
 
         # 2e. Lowest Pick Rate (AI-avoided / trap cards)
-        trap_min = max(min_offered, 20) if len(games) >= 50 else min_offered
-        traps = compute_lowest_pick_cards(games, c_rar, min_offered=trap_min, top_n=act_top_n)
         if traps:
             parts.append(
-                f"### 2e. 最低选取率 / AI 眼中的陷阱牌（Top {act_top_n}，最低出现={trap_min}）"
+                f"### 2e. 最低选取率 / AI 眼中的陷阱牌（Top {act_top_n}，最低出现={eff_min_trap}）"
                 if zh
-                else f"### 2e. Lowest Pick Rate / AI-Avoided Cards (Top {act_top_n}, min offered={trap_min})"
+                else f"### 2e. Lowest Pick Rate / AI-Avoided Cards (Top {act_top_n}, min offered={eff_min_trap})"
             )
             trap_headers = (
                 ["卡牌", "稀有度", "选取 / 出现", "选取率", "选胜率", "跳胜率"]
@@ -1360,24 +1575,18 @@ def render_markdown_report(
             )
 
     # 3. Relic & Ancient Choices
-    parts.append("## 3. 遗物与古神赠礼" if zh else "## 3. Relic & Ancient Choices (遗物与古物)")
-    ancient_by_act = compute_ancient_choices_by_act(games, r_rar, min_offered=1, top_n=act_top_n)
-    gen_relics = compute_general_relics(games, r_rar, min_offered=1, top_n=top_n)
-
+    parts.append("## 3. 遗物与古神赠礼" if zh else "## 3. Relic & Ancient Choices")
     if not ancient_by_act and not gen_relics:
         parts.append(
             "_当前 `games.jsonl` 未包含 `ancient_choices`、`relic_choices` 或 `relics_held` 字段，无法生成遗物与古神赠礼表。_"
             if zh
-            else "_Stock `spire.habit_eval` does not emit `ancient_choices`, `relic_choices`, or `relics_held` in "
-            "`games.jsonl`. To populate these tables, log per-act relic/ancient choices "
-            "(`{\"act\": 1|2|3, \"source\": \"ancient\"|\"boss\"|\"treasure\"|\"shop\", \"offered\": [...], \"picked\": \"...\"}`) "
-            "and end-of-run `relics_held` in `HabitRecorder`._"
+            else "_No `ancient_choices`, `relic_choices`, or `relics_held` records found in `games.jsonl`._"
         )
     else:
         anc_headers = (
-            ["遗物 / 赠礼", "稀有度", "选取 / 出现", "选取率", "选胜率", "跳胜率", "胜率差"]
+            ["遗物 / 赠礼", "稀有度", "选取 / 出现", "选取率", "选胜率"]
             if zh
-            else ["Relic / Gift", "Rarity", "Picked / Offered", "Pick Rate", "Pick WR", "Skip WR", "WR Lift"]
+            else ["Relic / Gift", "Rarity", "Picked / Offered", "Pick Rate", "Pick WR"]
         )
         act_sub = {1: "3a", 2: "3b", 3: "3c"}
         for act in (1, 2, 3):
@@ -1386,14 +1595,14 @@ def render_markdown_report(
                 continue
             sec = act_sub[act]
             parts.append(
-                f"### {sec}. 第{act}幕古神赠礼 / Boss 遗物三选一（Top {act_top_n}）"
+                f"### {sec}. 第{act}幕古神赠礼 / Boss 遗物三选一（Top {act_top_n}，最低出现={thr.min_ancient_offered}）"
                 if zh
-                else f"### {sec}. Act {act} Ancient Gift / Boss Relic 3-Pick-1 (Top {act_top_n})"
+                else f"### {sec}. Act {act} Ancient Gift / Boss Relic 3-Pick-1 (Top {act_top_n}, min offered={thr.min_ancient_offered})"
             )
             parts.append(
                 _md_table(
                     anc_headers,
-                    [":---", ":---", "---:", "---:", "---:", "---:", "---:"],
+                    [":---", ":---", "---:", "---:", "---:"],
                     [
                         [
                             _disp_name(r.relic, "relic", z_map, lang),
@@ -1401,8 +1610,6 @@ def render_markdown_report(
                             f"{r.picked} / {r.offered}",
                             _pct(r.pick_rate),
                             _pct(r.pick_wr),
-                            _pct(r.skip_wr),
-                            _pp(r.lift_pp),
                         ]
                         for r in rows
                     ],
@@ -1416,9 +1623,9 @@ def render_markdown_report(
                 else ["Relic", "Rarity", "Picked / Offered", "Pick Rate", "Held Games", "Held %", "Held WR", "vs Base"]
             )
             parts.append(
-                f"### 3d. 通用遗物选取 / 持有与胜率汇总（按持有局数 Top {top_n}）"
+                f"### 3d. 通用遗物选取 / 持有与胜率汇总（按持有局数 Top {top_n}，最低持有={thr.min_relic_held}）"
                 if zh
-                else f"### 3d. General Relic Pick / Held & Winrate Summary (Top {top_n} by Held Games)"
+                else f"### 3d. General Relic Pick / Held & Winrate Summary (Top {top_n} by Held Games, min held={thr.min_relic_held})"
             )
             parts.append(
                 _md_table(
@@ -1441,7 +1648,6 @@ def render_markdown_report(
             )
 
     # 4. Loss Cause Anatomy (AI Killers)
-    loss_sum = compute_loss_causes(games, top_n=act_top_n)
     if loss_sum is not None:
         parts.append("## 4. 败局死因解剖（AI 杀手榜）" if zh else "## 4. Defeat Anatomy (Top AI Killers)")
         act_bits = [
@@ -1483,7 +1689,6 @@ def render_markdown_report(
         )
 
     # 5. Route, Campfire, Shop & Potion Discipline
-    disc_rows = compute_playstyle_discipline(games, lang=lang)
     if disc_rows:
         parts.append("## 5. 路线、篝火、商店与药水纪律" if zh else "## 5. Route, Campfire, Shop & Potion Discipline")
         disc_headers = ["维度", "指标", "统计结果"] if zh else ["Category", "Metric", "Value"]
@@ -1495,31 +1700,69 @@ def render_markdown_report(
             )
         )
 
-    # 6. Core Winning Deck Card-Pair Skeletons
-    pair_min = 5 if len(games) >= 50 else 2
-    pair_rows = compute_deck_archetypes(games, c_rar, min_cooccur=pair_min, top_n=act_top_n)
-    if pair_rows:
-        parts.append("## 6. 核心牌共现骨架（通关牌组 Top 组合）" if zh else "## 6. Winning Deck Core Card Pairs")
-        pair_headers = (
-            ["核心牌 A", "核心牌 B", "共现通关局数", "占通关牌组比例"]
-            if zh
-            else ["Card A", "Card B", "Winning Runs Together", "Share of Win Decks"]
-        )
-        parts.append(
-            _md_table(
-                pair_headers,
-                [":---", ":---", "---:", "---:"],
-                [
-                    [
-                        _disp_name(r.card_a, "card", z_map, lang),
-                        _disp_name(r.card_b, "card", z_map, lang),
-                        str(r.cooccur_games),
-                        _pct(r.win_deck_share),
-                    ]
-                    for r in pair_rows
-                ],
+    # 6. Winning Deck Structure (6a Staples + 6b High-Lift Non-Staple Synergies)
+    if staples or synergies:
+        parts.append("## 6. 通关牌组结构（万金油基石 & 流派协同）" if zh else "## 6. Winning Deck Structure (Staples & Archetype Synergies)")
+        if staples:
+            parts.append(
+                f"### 6a. 通关牌组万金油基石（三幕门持有率 Top {act_top_n}）"
+                if zh
+                else f"### 6a. Winning Deck Staples (Act 3 Door Held Rate Top {act_top_n})"
             )
-        )
+            st_headers = (
+                ["卡牌", "稀有度", "通关持有局数", "通关持有率", "败局三幕门持有率"]
+                if zh
+                else ["Card", "Rarity", "Win Decks", "Win Deck %", "Loss Act 3 Deck %"]
+            )
+            parts.append(
+                _md_table(
+                    st_headers,
+                    [":---", ":---", "---:", "---:", "---:"],
+                    [
+                        [
+                            _disp_name(r.card, "card", z_map, lang),
+                            _disp_rarity(r.rarity, lang),
+                            str(r.win_decks),
+                            _pct(r.win_share),
+                            _pct(r.loss_share),
+                        ]
+                        for r in staples
+                    ],
+                )
+            )
+        if synergies:
+            parts.append(
+                f"### 6b. 高协同流派组合（剔除持有率 >75% 万金油，按协同度 Lift 排序，最低共现={thr.min_pair_cooccur}）"
+                if zh
+                else f"### 6b. High-Synergy Archetype Pairs (Excludes >75% Staples, Ranked by Lift, min co-occur={thr.min_pair_cooccur})"
+            )
+            parts.append(
+                "_说明：协同度（Lift）= 实际共现概率 ÷ 两张牌独立出现预期概率；>1.0 说明两张牌倾向成对出现，数值越高流派绑定越强。_"
+                if zh
+                else "_Note: Lift = P(A∩B) / (P(A)·P(B)); values >1.0 indicate stronger-than-random archetype pairing._"
+            )
+            syn_headers = (
+                ["卡牌 A", "卡牌 B", "协同度 (Lift)", "共现通关局数", "拿 A 时带 B", "拿 B 时带 A"]
+                if zh
+                else ["Card A", "Card B", "Lift", "Co-occur Wins", "P(B | A)", "P(A | B)"]
+            )
+            parts.append(
+                _md_table(
+                    syn_headers,
+                    [":---", ":---", "---:", "---:", "---:", "---:"],
+                    [
+                        [
+                            _disp_name(r.card_a, "card", z_map, lang),
+                            _disp_name(r.card_b, "card", z_map, lang),
+                            f"{r.lift:.2f}×",
+                            str(r.cooccur_games),
+                            _pct(r.p_b_given_a),
+                            _pct(r.p_a_given_b),
+                        ]
+                        for r in synergies
+                    ],
+                )
+            )
 
     return "\n\n".join(parts) + "\n"
 
@@ -1592,10 +1835,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--title", default=None, help="Report title (default depends on --lang)")
     ap.add_argument("--top-n", type=int, default=15, help="Top N rows for card lift, pick rate, and general relic tables")
     ap.add_argument("--act-top-n", type=int, default=10, help="Top N rows for per-act shift and ancient relic tables")
-    ap.add_argument("--min-picked", type=int, default=5, help="Min picked games for Pick-vs-Skip Lift table")
-    ap.add_argument("--min-skipped", type=int, default=5, help="Min skipped games for Pick-vs-Skip Lift table")
-    ap.add_argument("--min-offered", type=int, default=5, help="Min offered count for Highest Pick Rate table")
-    ap.add_argument("--min-act-offered", type=int, default=3, help="Min Act 1 and Act 3 offers for Act shift tables")
+    ap.add_argument("--min-picked", type=int, default=None, help="Min picked games for Pick-vs-Skip Lift table (default: auto-scaled by game count)")
+    ap.add_argument("--min-skipped", type=int, default=None, help="Min skipped games for Pick-vs-Skip Lift table (default: auto-scaled by game count)")
+    ap.add_argument("--min-offered", type=int, default=None, help="Min offered count for Highest Pick Rate table (default: auto-scaled by game count)")
+    ap.add_argument("--min-act-offered", type=int, default=None, help="Min Act 1 and Act 3 offers for Act shift tables (default: auto-scaled by game count)")
 
     # Optional --run wrapper flags
     ap.add_argument("--run", action="store_true", help="Invoke python -m spire.habit_eval ... --gamelog-games 0 before formatting")
