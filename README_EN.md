@@ -12,7 +12,7 @@ Built on the [SpireNet](https://github.com/YuuLuo/spirenet) architecture (**bidi
 
 Even if you are just curious and do not plan to train models yourself, you can:
 * Drop the companion mod and `.pt` checkpoints into your game to watch how an RL agent plays Downfall characters;
-* Explore emergent AI playstyle habits learned purely from win/loss self-play (e.g., the 182M-sample Slime Boss checkpoint reaches **60.0%** greedy win rate across 500 A10 games, the 205M-sample Awakened checkpoint reaches **36.0%** on A10, and the 257M-sample Hermit checkpoint reaches **26.4%** on A10 / **91.8%** on A5 across 500 games).
+* Explore emergent AI playstyle habits learned purely from win/loss self-play (e.g., the 182M-sample Slime Boss checkpoint reaches **60.0%** greedy win rate across 500 A10 games, the 205M-sample Awakened checkpoint reaches **36.0%** on A10, and the 320.8M-sample Hermit `HermitMech` checkpoint reaches **33.8%** on A10 / **91.8%** on A5 across 500 games).
 
 ## Model Capability Matrix
 
@@ -20,7 +20,7 @@ Even if you are just curious and do not plan to train models yourself, you can:
 
 | Character | Character ID | Model Size | Training Samples | Eval Benchmark | Status | Weights |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Hermit** | `HERMIT-HERMIT` | 4M EMA | 257M (`v7806`, sweet-spot) | A10 greedy **26.4%** (132/500, 95% CI `[22.7%, 30.4%]`, avg floor 43.2, Act 3 door 72.8%; A5 500g **91.8%**) · [Full Report](docs/reports/hermit/v7806-a10-500g.md) | Usable | [Releases](https://github.com/liangerrong/SpireAdvisorDownfall/releases) |
+| **Hermit** | `HERMIT-HERMIT` | 4M EMA + HermitMech | 320.8M (`v9755`, sweet-spot) | A10 greedy **33.8%** (169/500, 95% CI `[29.8%, 38.1%]`, avg floor 44.2, Act 3 door 78.2%; A5 500g **91.8%**) · [Full Report](docs/reports/hermit/v9755-a10-500g.md) | Usable | [Releases](https://github.com/liangerrong/SpireAdvisorDownfall/releases) |
 | **Awakened** | `AWAKENED-AWAKENED` | 4M EMA | 205M (`v6230`, sweet-spot) | A10 greedy **36.0%** (180/500, 95% CI `[31.9%, 40.3%]`, avg floor 43.1, Act 3 door 72.4%) · [Full Report](docs/reports/awakened/v6230-a10-500g.md) | Usable | [Releases](https://github.com/liangerrong/SpireAdvisorDownfall/releases) |
 | **Hexaghost** | `HEXAGHOST-HEXAGHOST` | — | — | — | Open for PR | — |
 | **Guardian** | `GUARDIAN-GUARDIAN` | — | — | — | Open for PR | — |
@@ -29,6 +29,8 @@ Even if you are just curious and do not plan to train models yourself, you can:
 | **Snecko** | `SNECKO-SNECKO` | — | — | — | Open for PR | — |
 | **Slime Boss** | `SLIMEBOSS-SLIME_BOSS` | 4M EMA | 182M (`v5546`, sweet-spot) | A10 greedy **60.0%** (300/500, 95% CI `[55.6%, 64.2%]`, avg floor 46.1, Act 3 door 88.8%; A8 500g **96.6%**) · [Full Report](docs/reports/slimeboss/v5546-a10-500g.md) | Usable | [Releases](https://github.com/liangerrong/SpireAdvisorDownfall/releases) |
 
+> **Hermit `HermitMech` Notes**: `v9755` enables a lightweight `+6,272`-parameter Dead On positioning module; please update the `SpireAdvisorDownfall` companion mod (`py_hook/hermit_mech.py` + `py_hook/sitecustomize.py`) alongside the checkpoint. If a future upstream `SpireAdvisor` release changes internal `SpireNet` APIs, the companion hook automatically disables `HermitMech` and falls back cleanly to `HERMIT-4m-ema-vanilla.pt` in `models/`.
+>
 > **Awakened Live-Play Notes**: This 4M checkpoint uses zero-feature transfer and does not observe the Spellbook's next spell (`NextSpell`) or the `AwakenMeter` counter; the in-game multi-pile selection popup from **Midden Heap** requires manual player clicks.
 
 ### Why Dedicated RL Training? (Zero-Shot Baseline vs. Trained)

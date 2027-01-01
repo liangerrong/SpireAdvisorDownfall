@@ -24,6 +24,7 @@ New-Item -ItemType Directory -Force -Path $OutDir, (Join-Path $OutDir "py_hook")
 Copy-Item (Join-Path $repoRoot "mod\bin\Release\net9.0\SpireAdvisorDownfall.dll") (Join-Path $OutDir "SpireAdvisorDownfall.dll") -Force
 Copy-Item (Join-Path $repoRoot "mod\SpireAdvisorDownfall.json") (Join-Path $OutDir "SpireAdvisorDownfall.json") -Force
 Copy-Item (Join-Path $repoRoot "mod\py_hook\sitecustomize.py") (Join-Path $OutDir "py_hook\sitecustomize.py") -Force
+Copy-Item (Join-Path $repoRoot "mod\py_hook\hermit_mech.py") (Join-Path $OutDir "py_hook\hermit_mech.py") -Force
 foreach ($f in @("vocab.json", "catalog.json", "removal-ratings.json")) {
     $src = Join-Path $repoRoot "mod\vocab\$f"
     if (-not (Test-Path $src)) {
